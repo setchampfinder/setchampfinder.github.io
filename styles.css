@@ -1069,6 +1069,35 @@ main {
   color: var(--lq-tile-text);
 }
 
+/* Of the stores in range that ran a Set Champ last set, how many have listed one. */
+.returning-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  margin: 12px 0 0;
+  background: var(--pale);
+  border: 1px solid var(--pale-line);
+  color: var(--green-dark);
+  font-size: 13px;
+}
+
+.returning-note strong {
+  font-weight: 700;
+}
+
+.returning-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--card); /* white in light mode, dark in dark mode, so the lines stay clear */
+}
+
 .lq-note strong,
 .lq-note a {
   font-weight: 700;

@@ -76,6 +76,7 @@ function normalizeEvent(raw) {
 
   return {
     id: raw.id,
+    storeId: store.id ?? null, // matches stores in last-set.json
     title: raw.name || 'Set Championship',
     venue: store.name || 'Event venue',
     city: [store.city, store.state, store.country].filter(Boolean).join(', '),

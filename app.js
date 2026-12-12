@@ -6,6 +6,8 @@
 // Play Hub blocks browsers on other sites from calling its API, so the page
 // reads this file instead; GitHub Actions refreshes it about every 30 minutes.
 const EVENTS_URL = 'events.json';
+// Stores that ran a Set Championship last set, written by scripts/fetch-last-set.mjs.
+const LAST_SET_URL = 'last-set.json';
 const PLAY_HUB = 'https://tcg.ravensburgerplay.com';
 // Events stay listed this long after they start, in case they're still running.
 const STARTED_GRACE_MS = 6 * 60 * 60 * 1000;
@@ -68,6 +70,7 @@ const state = {
 };
 
 let events = [];
+let lastSet = null; // { set, stores: [[storeId, lat, lon], ...] }, once loaded
 let map;
 let eventLayer;
 let originMarker;
@@ -211,6 +214,62 @@ function prepareEvent(event) {
   };
 }
 
+// Loads last set's stores for the returning-stores note. The note stays hidden
+// if this fails; nothing else depends on it.
+async function loadLastSet() {
+  try {
+    const response = await fetch(LAST_SET_URL, { cache: 'no-cache' });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (!Array.isArray(data.stores) || !data.stores.length) return;
+    lastSet = data;
+    if (!state.loading) refresh();
+  } catch {
+    // leave the note hidden
+  }
+}
+
+// Of the stores in range that ran a Set Champ last set, how many have one listed
+// now, plus how many stores in range are running one that didn't last set.
+function returningStores() {
+  if (!lastSet || !state.origin || state.loading || state.error) return null;
+  const listed = new Set(events.map((event) => event.storeId).filter(Boolean));
+  if (!listed.size) return null; // an older snapshot without store IDs
+  let ran = 0;
+  let back = 0;
+  const lastIds = new Set();
+  for (const [id, lat, lon] of lastSet.stores) {
+    lastIds.add(id);
+    if (distanceMiles(state.origin, { lat, lon }) > state.radius) continue;
+    ran++;
+    if (listed.has(id)) back++;
+  }
+  if (!ran) return null;
+  const nearbyNow = new Set(
+    events.filter((event) => event.storeId && distanceMiles(state.origin, event) <= state.radius).map((event) => event.storeId),
+  );
+  const fresh = [...nearbyNow].filter((id) => !lastIds.has(id)).length;
+  return { ran, back, fresh, set: lastSet.set };
+}
+
+const CALENDAR_CHECK_ICON =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/></svg>';
+
+function renderReturning() {
+  const box = $('#returning-note');
+  const counts = returningStores();
+  box.hidden = !counts;
+  if (!counts) return;
+  const { ran, back, fresh, set } = counts;
+  const freshText = fresh
+    ? ' Plus ' + fresh + ' store' + (fresh === 1 ? '' : 's') + ' that didn’t run one last set.'
+    : '';
+  box.innerHTML =
+    '<span class="returning-icon" aria-hidden="true">' + CALENDAR_CHECK_ICON + '</span><span><strong>' +
+    back + ' of ' + ran + ' store' + (ran === 1 ? '' : 's') + '</strong> in range that ran a Set Champ last set (' +
+    escapeText(set) + ') ' + (ran === 1 ? 'has' : 'have') + ' listed one so far.' + freshText + '</span>';
+}
+
 // Loads the worldwide snapshot once; searching and radius changes then filter it locally.
 async function loadEvents() {
   state.loading = true;
@@ -290,6 +349,7 @@ function refresh() {
 function render() {
   renderSummary();
   $('#lq-note').hidden = !state.origin || !state.outsideUs || state.loading;
+  renderReturning();
   renderRadius();
   renderFilters();
   renderStatus();
@@ -1542,3 +1602,4 @@ applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dar
 loadStartingSearch();
 initializeMap();
 loadEvents();
+loadLastSet();

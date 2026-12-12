@@ -24,6 +24,7 @@ Address geocoding and map tiles require an internet connection.
 - `app.js`: loading the snapshot, filtering, list, map, and controls
 - `styles.css`: all styles, including responsive and Leaflet map overrides
 - `scripts/fetch-events.mjs`: fetches every upcoming Set Championship from Play Hub into `events.json`
+- `scripts/fetch-last-set.mjs`: fetches the stores that ran a Set Championship last set into `last-set.json`, which is committed. Run it once per set (see [Returning stores](#returning-stores))
 - `.github/workflows/deploy.yml`: refreshes the snapshot and publishes to GitHub Pages
 - `art/intro-many-stops.svg` and `art/intro-many-stops-dark.svg`: the intro illustration in light and dark mode; unused alternatives are in `art/alternates/`
 - `ROADMAP.md`: planned improvements in priority order, and what's done. It isn't published with the site.
@@ -41,6 +42,12 @@ Events are picked by the template Play Hub makes them from (each event's `event_
 On Dec 11, 2026, a scan of all upcoming Lorcana events found about 30 named like Set Championships on other templates: practice nights, kids' events and store-run events borrowing the name. They aren't in Play Hub's own filter, so the site leaves them out.
 
 LQ events get `"type": "lq"` in `events.json`; regular events leave `type` out. LQs follow the same dates and rules as other Set Championships, with different prizing, at stores selected to run one. This project is not affiliated with or endorsed by Ravensburger.
+
+### Returning stores
+
+A green note above the results says how many stores in range that ran a Set Championship last set have listed one so far ("15 of 24 stores in range that ran a Set Champ last set (Attack of the Vine!) have listed one so far"), plus how many stores in range are running one that didn't last set. It follows the search area and radius, not the date, type or saved filters, since it counts stores rather than events. A store counts as back if it has any upcoming Set Championship, regular or LQ, matched by Play Hub store ID (`storeId` in `events.json`). A store that moved to a new Play Hub account counts as not back.
+
+Last set's stores are in `last-set.json` (`[storeId, lat, lon]` for each store), which is committed and copied into the site on deploy. A finished set's events don't change, so the 30-minute refresh doesn't fetch them. **When a new set's Set Championships start:** update `PREVIOUS_SET` in `scripts/fetch-last-set.mjs` with the set that just finished (its name and its Set Championship template ID; the script explains how to find the ID), run `node scripts/fetch-last-set.mjs`, and commit `last-set.json`. Until then the note compares the new set with the set before last.
 
 ### Refresh timer
 

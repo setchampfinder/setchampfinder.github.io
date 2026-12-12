@@ -35,7 +35,7 @@ jobs:
       - name: Assemble site files
         run: |
           mkdir _site
-          cp index.html app.js styles.css _site/
+          cp index.html app.js styles.css last-set.json _site/
           cp -r art _site/
 
       - name: Fetch event snapshot from Play Hub
