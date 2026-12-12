@@ -1494,7 +1494,6 @@ main {
 .about-lqs {
   margin: 56px 0 0;
   padding: 24px 26px;
-  max-width: 820px;
   background: var(--card);
   border: 1px solid var(--line);
   border-left: 4px solid var(--lq);
@@ -1507,6 +1506,7 @@ main {
 }
 
 .about-lqs-lead {
+  max-width: 760px;
   margin: 0 0 16px;
   color: var(--text-2);
   font-size: 15px;
@@ -1530,6 +1530,20 @@ main {
 .about-lqs dd {
   margin: 0;
   color: var(--text-2);
+}
+
+/* Wide screens: the countries sit side by side, filling the width of the results above. */
+@media (min-width: 900px) {
+  .about-lqs {
+    padding: 26px 30px;
+  }
+
+  .about-lqs dl {
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: auto auto;
+    grid-auto-flow: column;
+    gap: 4px 36px;
+  }
 }
 
 .about-lqs-updated {
