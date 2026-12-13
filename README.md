@@ -105,3 +105,25 @@ The page address holds the current search, for example `?loc=Chicago%2C+IL&lat=4
 - "Near me" uses the browser's location (it asks permission first). The position is rounded to about 100 m and sent to Photon only to name the town. The button is hidden where browsers don't allow location (pages not served over HTTPS or localhost).
 - The interactive map uses Leaflet and OpenStreetMap tiles, with attribution on the map.
 - Radius filtering uses straight-line distance, not route mileage or driving time.
+
+## Visitor counts
+
+Visits and a few actions are counted with [GoatCounter](https://www.goatcounter.com), which uses no cookies and keeps nothing that identifies a visitor. Counts go to `pfral.goatcounter.com`, set by `GOATCOUNTER_CODE` near the top of `app.js`; emptying it turns counting off. The site never counts from `localhost` or other local addresses.
+
+The page sends counts itself rather than loading GoatCounter's script, because that script also sends the page's query string, which holds the place a visitor searched for (`loc`, `lat`, `lon`). Each count carries only the page path or an action name, a title, the screen width, and for page views the site a visitor came from (such as `https://discord.com/`, never the full page address).
+
+Actions are counted at most once per page view, so each shows how many visits did it:
+
+| Count | When |
+|---|---|
+| `search` | A place is searched for |
+| `near-me` | Near me is used |
+| `filters-open` | Filters is opened |
+| `lqs-only` | LQs only is picked |
+| `map-view` | The map view is opened |
+| `save` | An event is saved |
+| `share` | Share is used |
+| `switch-km` / `switch-mi` | The distance unit is switched |
+| `play-hub-event` | An event's Play Hub link is clicked, on a card or map popup |
+
+Ad blockers often block GoatCounter, so the numbers undercount real visits.

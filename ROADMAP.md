@@ -11,7 +11,6 @@ Planned improvements to Set Champ Finder, most important first within each secti
 ## Before promoting the site
 
 - [ ] **Preview card for shared links.** Open Graph title, description and image so links look finished in Discord, iMessage and Facebook, plus a browser tab icon.
-- [ ] **Visitor counts.** Free, cookie-free analytics (GoatCounter or similar), to see whether people use the site and which features matter.
 - [ ] **Pick the final intro illustration.** The current one was chosen "for now"; alternates are in `art/alternates/`.
 
 ## Later
@@ -26,6 +25,7 @@ Planned improvements to Set Champ Finder, most important first within each secti
 
 ## Done
 
+- [x] **Visitor counts** — Dec 13, 2026. GoatCounter at pfral.goatcounter.com counts page views plus searches, Near me, Filters, LQs only, the map view, saves, shares, mi/km switches and opening an event on Play Hub, each at most once per visit. No cookies, and no searched places are sent (the site sends counts itself instead of using GoatCounter's script). See README, Visitor counts.
 - [x] **Returning stores** — Dec 12, 2026. A green note above the results with a calendar-check icon: "15 of 24 stores in range that ran a Set Champ last set (Attack of the Vine!) have listed one so far. Plus 2 stores that didn’t run one last set." Worldwide on Dec 12, 61% of last set's 3,627 stores had listed one. Last set's stores live in the committed `last-set.json`; update it with `scripts/fetch-last-set.mjs` when each new set's Set Champs start.
 - [x] **LQ note for players outside the US** — Dec 12, 2026. Play Hub marks LQ Set Champs only in the US (all 235 LQs in the data are US events); in the UK, any Set Championship with more than 10 players registered reportedly counts toward a Local Qualifier invite, and other countries have no details yet. A purple note above the results explains this when the nearest event is outside the US and no LQs are in range, and an "About LQ Set Champs" section above the footer covers each country with a "Last checked" date. Update that section as Ravensburger announces more.
 - [x] **Miles or kilometres** — Dec 12, 2026. A mi / km switch beside the travel radius in Filters. The default follows the browser's region (miles in the US and UK, km elsewhere), the choice is remembered on the device, and share links carry it (`&unit=km`) unless the visitor has picked their own. In km the radius runs 15–800 in steps of 5, and the chip, results line, card distances, map popups and share text all follow the unit.

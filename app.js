@@ -8,6 +8,10 @@
 const EVENTS_URL = 'events.json';
 // Stores that ran a Set Championship last set, written by scripts/fetch-last-set.mjs.
 const LAST_SET_URL = 'last-set.json';
+// Visitor counts go to GoatCounter (goatcounter.com): no cookies, nothing that
+// identifies a visitor. Set this to the site code from the GoatCounter account
+// (the "pfral" in pfral.goatcounter.com). Empty: nothing is counted.
+const GOATCOUNTER_CODE = 'pfral';
 const PLAY_HUB = 'https://tcg.ravensburgerplay.com';
 // Events stay listed this long after they start, in case they're still running.
 const STARTED_GRACE_MS = 6 * 60 * 60 * 1000;
@@ -212,6 +216,51 @@ function prepareEvent(event) {
     spots: spotsBadge(registered, event.capacity),
     playHub: PLAY_HUB + '/events/' + event.id,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Visitor counts
+// ---------------------------------------------------------------------------
+
+// Sends one count to GoatCounter. Done here rather than with GoatCounter's own
+// script, because that script also sends the page's query string, which holds the
+// place a visitor searched for. This sends only the page path or an action name,
+// the page title, an outside referrer and the screen width. Nothing is sent from a
+// local copy of the site.
+function sendCount(path, title, isEvent) {
+  if (!GOATCOUNTER_CODE || !/^https?:$/.test(location.protocol)) return;
+  if (/^(localhost|127\.|\[::1\]$)|\.localhost$|\.test$/.test(location.hostname)) return;
+  let referrer = '';
+  try {
+    if (!isEvent && document.referrer && new URL(document.referrer).origin !== location.origin) {
+      referrer = new URL(document.referrer).origin + '/'; // the site, not the page someone came from
+    }
+  } catch {
+    // unreadable referrer: leave it out
+  }
+  const params = new URLSearchParams({
+    p: path,
+    t: title,
+    r: referrer,
+    e: String(isEvent),
+    s: String(window.screen.width),
+    rnd: Math.random().toString(36).slice(2, 7),
+  });
+  const url = 'https://' + GOATCOUNTER_CODE + '.goatcounter.com/count?' + params;
+  try {
+    if (navigator.sendBeacon && navigator.sendBeacon(url)) return;
+  } catch {
+    // fall back to an image request
+  }
+  new Image().src = url;
+}
+
+// Counts an action, such as a search or a Play Hub click, once per page view each.
+const countedActions = new Set();
+function countAction(name, title) {
+  if (countedActions.has(name)) return;
+  countedActions.add(name);
+  sendCount(name, title, true);
 }
 
 // Loads last set's stores for the returning-stores note. The note stays hidden
@@ -500,6 +549,7 @@ function renderFilters() {
     ...typeChoices.map(([type, label, count, ariaLabel]) => {
       const chip = createFilterChip(label, 'type:' + type, state.eventType === type, count, () => {
         state.eventType = type;
+        if (type === 'lq') countAction('lqs-only', 'Picked LQs only');
         applyFilters();
       }, ariaLabel + (count === null ? '' : ', ' + count + (count === 1 ? ' event' : ' events')));
       if (type === 'lq') chip.classList.add('lq-chip');
@@ -718,8 +768,10 @@ function createEventCard(event) {
     clickEvent.stopPropagation();
     const saved = !save.classList.contains('saved');
     setSavedButton(save, saved);
-    if (saved) savedEvents.add(event.id);
-    else savedEvents.delete(event.id);
+    if (saved) {
+      savedEvents.add(event.id);
+      countAction('save', 'Saved an event');
+    } else savedEvents.delete(event.id);
     localStorage.setItem(SAVED_KEY, JSON.stringify([...savedEvents]));
     // In saved-only view, an unsaved event drops out of the list.
     if (state.savedOnly && !saved) refresh();
@@ -1043,6 +1095,7 @@ function setRadius(value) {
 function setUnit(unit) {
   if (unit === state.unit) return;
   state.unit = unit;
+  countAction('switch-' + unit, unit === 'km' ? 'Switched to kilometres' : 'Switched to miles');
   try {
     localStorage.setItem(UNIT_KEY, unit);
   } catch {
@@ -1199,6 +1252,7 @@ $('#search-form').addEventListener('submit', async (event) => {
     render();
   }
   setSearchBusy('Searching…');
+  countAction('search', 'Searched for a place');
   try {
     await applyOrigin(await geocode(query));
   } catch (error) {
@@ -1216,6 +1270,7 @@ if (!('geolocation' in navigator) || !window.isSecureContext) {
 locateButton.addEventListener('click', async () => {
   showSearchError('');
   setSearchBusy('Locating…');
+  countAction('near-me', 'Used Near me');
   try {
     const position = await getDevicePosition();
     // About 100 m precision is plenty for a radius search, and shares less with the lookup service.
@@ -1280,7 +1335,10 @@ function setFiltersOpen(open) {
   else $('#filters-button').focus();
 }
 
-$('#filters-button').addEventListener('click', () => setFiltersOpen(!state.filtersOpen));
+$('#filters-button').addEventListener('click', () => {
+  if (!state.filtersOpen) countAction('filters-open', 'Opened Filters');
+  setFiltersOpen(!state.filtersOpen);
+});
 $('#filters-backdrop').addEventListener('click', () => setFiltersOpen(false));
 $('#show-results').addEventListener('click', () => {
   setFiltersOpen(false);
@@ -1308,6 +1366,7 @@ $('#sort-select').addEventListener('change', (event) => {
 document.querySelectorAll('.view-button').forEach((button) =>
   button.addEventListener('click', () => {
     state.view = button.dataset.view;
+    if (state.view === 'map') countAction('map-view', 'Opened the map view');
     document.querySelectorAll('.view-button').forEach((item) => {
       item.classList.toggle('active', item === button);
       item.setAttribute('aria-pressed', String(item === button));
@@ -1527,6 +1586,7 @@ function showShareStatus(message) {
 
 // Phones get the system share menu; computers copy the link.
 async function shareResults() {
+  countAction('share', 'Shared results');
   const url = searchUrl().href;
   let text = 'Find Set Championships near you';
   if (state.origin) {
@@ -1548,6 +1608,13 @@ async function shareResults() {
 }
 
 shareButton.addEventListener('click', shareResults);
+
+// Play Hub event links, on cards and in map popups. Middle and right clicks are
+// left out, as there's no telling whether the link was opened. Listens in the
+// capture phase, as card links stop their clicks from bubbling.
+document.addEventListener('click', (clickEvent) => {
+  if (clickEvent.target.closest?.('a[href^="' + PLAY_HUB + '/events/"]')) countAction('play-hub-event', 'Opened an event on Play Hub');
+}, true);
 
 // ---------------------------------------------------------------------------
 // Light and dark mode
@@ -1603,3 +1670,4 @@ loadStartingSearch();
 initializeMap();
 loadEvents();
 loadLastSet();
+sendCount(location.pathname, 'Set Champ Finder', false);
