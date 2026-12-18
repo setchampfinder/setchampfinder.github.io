@@ -19,8 +19,12 @@ const SET_CHAMP_TEMPLATE_ID = 'b6f02bc3-b546-4672-94e3-d1e7d5d075a3';
 // dates and rules as other Set Championships, with different prizing, at stores
 // selected to run one.
 const LQ_TEMPLATE_ID = '5cefb083-2816-423d-826a-f1657cc7024a';
-const PAGE_SIZE = 100;
-const MAX_PAGES = 200; // safety stop
+// Play Hub's pages aren't in a stable order, so paging through many events returns
+// some twice and skips others (44 of 2,915 were missing in Dec 2026). Instead the
+// date range is split in half until each piece fits on one page.
+const PAGE_SIZE = 250; // the most Play Hub returns on one page
+const RANGE_END = '2030-01-01T00:00:00Z'; // later than any listed event
+const MAX_REQUESTS = 400; // safety stop, per template
 const DELAY_MS = 300; // pause between requests, to go easy on the API
 
 const output = process.argv[2] || 'events.json';
@@ -92,28 +96,39 @@ function normalizeEvent(raw) {
   };
 }
 
-// Every upcoming event made from one template, page by page.
+// Every upcoming event made from one template.
 async function fetchTemplate(templateId, name) {
-  const params = new URLSearchParams({
-    game_slug: 'disney-lorcana',
-    display_statuses: 'upcoming',
-    start_date_after: startOfTodayUtc(),
-    event_configuration_template_id: templateId,
-    page_size: String(PAGE_SIZE),
-  });
+  const params = (after, before) =>
+    new URLSearchParams({
+      game_slug: 'disney-lorcana',
+      display_statuses: 'upcoming',
+      start_date_after: new Date(after).toISOString(),
+      start_date_before: new Date(before).toISOString(),
+      event_configuration_template_id: templateId,
+      page_size: String(PAGE_SIZE),
+    });
 
-  const raw = [];
-  let total = Infinity;
-  for (let page = 1; raw.length < total && page <= MAX_PAGES; page++) {
-    params.set('page', String(page));
-    const data = await getJson(API_BASE + '/events/?' + params);
-    const results = data.results || [];
-    total = Number(data.total ?? data.count ?? results.length);
-    raw.push(...results);
-    console.log(`${name} page ${page}: ${raw.length} / ${total}`);
-    if (results.length === 0) break;
+  const byId = new Map(); // the date filters include both ends, so pieces can overlap
+  const pending = [[Date.parse(startOfTodayUtc()), Date.parse(RANGE_END)]];
+  let total = null;
+  let requests = 0;
+  while (pending.length) {
+    if (++requests > MAX_REQUESTS) throw new Error(`Too many requests for ${name} events; not writing a snapshot.`);
+    const [after, before] = pending.pop();
+    const data = await getJson(API_BASE + '/events/?' + params(after, before));
+    const count = Number(data.count ?? data.total ?? 0);
+    total ??= count; // the first request covers the whole range
+    if (count > PAGE_SIZE && before - after > 60_000) {
+      const middle = Math.floor((after + before) / 2);
+      pending.push([middle, before], [after, middle]);
+    } else {
+      if (count > PAGE_SIZE) throw new Error(`${count} ${name} events start in one minute; can't split further.`);
+      for (const event of data.results || []) byId.set(event.id, event);
+    }
     await sleep(DELAY_MS);
   }
+  const raw = [...byId.values()];
+  console.log(`${name}: ${raw.length} / ${total} events in ${requests} requests`);
   // Refuse to publish a badly short snapshot; the last good one stays live.
   if (raw.length < total * 0.9) throw new Error(`Only got ${raw.length} of ${total} ${name} events; not writing a snapshot.`);
   return raw;

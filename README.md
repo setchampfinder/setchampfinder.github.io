@@ -31,13 +31,15 @@ Address geocoding and map tiles require an internet connection.
 
 ## Event data
 
-Play Hub's API only allows browsers on Ravensburger's own site to read it, so the page can't query it directly. Instead, a GitHub Action runs `scripts/fetch-events.mjs` every 30 minutes (and on every push to `main`); see [Refresh timer](#refresh-timer). The script fetches all upcoming Set Championships worldwide, a few dozen requests per run, and publishes them with the site as `events.json`. The page loads that file once and filters it by distance in the browser.
+Play Hub's API only allows browsers on Ravensburger's own site to read it, so the page can't query it directly. Instead, a GitHub Action runs `scripts/fetch-events.mjs` every 30 minutes (and on every push to `main`); see [Refresh timer](#refresh-timer). The script fetches all upcoming Set Championships worldwide, about 70 requests per run, and publishes them with the site as `events.json`. The page loads that file once and filters it by distance in the browser.
 
 Listings are typically 30–45 minutes old: runs take a minute or two, and Pages caches files for up to about 10 minutes. Registration counts in particular may lag. Running more often than every 15 minutes gains little for those reasons, and adds load on Play Hub. To refresh immediately, run the "Deploy site" workflow from the repository's Actions tab. If a run can't fetch a complete snapshot, it fails without deploying, and the previous version stays live.
 
 The note above the results shows how old the listings are ("Updated 12 minutes ago"). If they're more than 2 hours old, it turns orange and says they may be out of date, so a stalled refresh is visible on the site.
 
 Events are picked by the template Play Hub makes them from (each event's `event_configuration_template`), never by name, since stores name their events however they like. The script reads the template IDs behind Play Hub's own "Drivable Set Championships" quick filter at run time and fetches every one, plus the two known IDs in case the filter changes: `b6f02bc3-b546-4672-94e3-d1e7d5d075a3` for regular Set Championships and `5cefb083-2816-423d-826a-f1657cc7024a` for Local Qualifier (LQ) Set Championships. If the filter ever lists a new template, the run log says so and its events are listed as regular Set Championships. This uses the undocumented Play Hub events endpoint, so it may need updates if Play Hub changes.
+
+Play Hub's result pages aren't in a stable order: paging through a few thousand events returns some twice and skips others (44 of 2,915 upcoming events in December 2026). So both scripts never ask for page 2. They split the date range in half until each piece holds no more than 250 events, the most Play Hub returns on one page, and fetch each piece as a single page.
 
 On Dec 11, 2026, a scan of all upcoming Lorcana events found about 30 named like Set Championships on other templates: practice nights, kids' events and store-run events borrowing the name. They aren't in Play Hub's own filter, so the site leaves them out.
 
