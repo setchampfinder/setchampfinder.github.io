@@ -13,6 +13,21 @@ const LAST_SET_URL = 'last-set.json';
 // (the "pfral" in pfral.goatcounter.com). Empty: nothing is counted.
 const GOATCOUNTER_CODE = 'pfral';
 const PLAY_HUB = 'https://tcg.ravensburgerplay.com';
+// Directions open Apple Maps on iPhones and iPads, Google Maps everywhere else.
+// Calendar links open a Google Calendar entry on Android, which doesn't reliably
+// open .ics files, and the event's .ics file (written by the fetch script) elsewhere.
+const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+// Play Hub's end times are only estimates, so calendar entries last a typical Set
+// Championship length. Keep in step with CALENDAR_HOURS in scripts/fetch-events.mjs.
+const CALENDAR_HOURS = 6;
+// Icons for the Directions and Calendar buttons on each card.
+const PIN_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></svg>';
+const CALENDAR_ADD_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 3v4M15 3v4M12 13v5M9.5 15.5h5"/></svg>';
 // Events stay listed this long after they start, in case they're still running.
 const STARTED_GRACE_MS = 6 * 60 * 60 * 1000;
 const LIST_PAGE_SIZE = 10; // events per page in the list view
@@ -215,7 +230,32 @@ function prepareEvent(event) {
     fee: formatFee(event.costCents, event.currency),
     spots: spotsBadge(registered, event.capacity),
     playHub: PLAY_HUB + '/events/' + event.id,
+    directions: directionsUrl(event),
+    calendar: calendarUrl(event),
   };
+}
+
+function directionsUrl(event) {
+  const place = event.lat + ',' + event.lon;
+  return IS_IOS
+    ? 'https://maps.apple.com/?daddr=' + place
+    : 'https://www.google.com/maps/dir/?api=1&destination=' + place;
+}
+
+function calendarUrl(event) {
+  if (!IS_ANDROID) return 'cal/' + event.id + '.ics';
+  const compact = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const start = new Date(event.date);
+  const end = new Date(start.getTime() + CALENDAR_HOURS * 3600 * 1000);
+  const params = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: event.title,
+    dates: compact(start) + '/' + compact(end),
+    location: event.venue + ', ' + event.city,
+    details: (event.type === 'lq' ? 'Local Qualifier Set Championship' : 'Set Championship') + ' at ' + event.venue +
+      '.\nThe end time is approximate. Check the details and register on Play Hub: ' + PLAY_HUB + '/events/' + event.id,
+  });
+  return 'https://calendar.google.com/calendar/render?' + params;
 }
 
 // ---------------------------------------------------------------------------
@@ -746,16 +786,20 @@ function createEventCard(event) {
       '</div>' +
     '</div>' +
     '<a class="card-link" href="' + event.playHub + '" target="_blank" rel="noreferrer" aria-label="View ' + escapeText(event.title) + ' on Play Hub (opens in a new tab)">Play Hub <span aria-hidden="true">↗</span></a>' +
-    '<div class="card-actions">' +
-      '<button class="save-button" type="button" aria-label="Save ' + escapeText(event.title) + '" aria-pressed="false">♡</button>' +
+    '<div class="card-bar">' +
+      '<a class="card-bar-button directions-link" href="' + escapeText(event.directions) + '" target="_blank" rel="noreferrer" aria-label="Directions to ' + escapeText(event.venue) + ' (opens maps)">' + PIN_ICON + '<span>Directions</span></a>' +
+      '<a class="card-bar-button calendar-link" href="' + escapeText(event.calendar) + '"' + (IS_ANDROID ? ' target="_blank" rel="noreferrer"' : '') + ' aria-label="Add ' + escapeText(event.title) + ' to your calendar">' + CALENDAR_ADD_ICON + '<span>Calendar</span></a>' +
+      '<button class="card-bar-button save-button" type="button" aria-label="Save ' + escapeText(event.title) + '" aria-pressed="false"></button>' +
     '</div>';
 
   const save = card.querySelector('.save-button');
   setSavedButton(save, savedEvents.has(event.id));
 
-  // Open the link without also selecting the card.
-  card.querySelector('.card-link').addEventListener('click', (clickEvent) => clickEvent.stopPropagation());
-  card.querySelector('.card-link').addEventListener('keydown', (keyEvent) => keyEvent.stopPropagation());
+  // Links and the save button work without also selecting the card.
+  card.querySelectorAll('.card-link, .card-bar a, .card-bar button').forEach((control) => {
+    control.addEventListener('click', (clickEvent) => clickEvent.stopPropagation());
+    control.addEventListener('keydown', (keyEvent) => keyEvent.stopPropagation());
+  });
 
   card.addEventListener('click', () => selectEvent(event.id));
   card.addEventListener('keydown', (keyEvent) => {
@@ -782,9 +826,10 @@ function createEventCard(event) {
 
 function setSavedButton(button, saved) {
   button.classList.toggle('saved', saved);
-  button.textContent = saved ? '♥' : '♡';
+  button.innerHTML = '<span class="heart" aria-hidden="true">' + (saved ? '♥' : '♡') + '</span><span>' + (saved ? 'Saved' : 'Save') + '</span>';
   button.setAttribute('aria-pressed', String(saved));
 }
+
 
 function createPagination(start) {
   const total = state.filtered.length;
@@ -876,7 +921,8 @@ function updateMap() {
       '<strong>' + escapeText(event.title) + '</strong><br>' +
       escapeText(event.venue) + ' · ' + escapeText(event.city) + '<br>' +
       date.full + ' · ' + date.time + ' · ' + shownDistance(event.distance) + ' ' + unitShort() + ' away' +
-      '<a href="' + event.playHub + '" target="_blank" rel="noreferrer">Check event details on Play Hub ↗</a>',
+      '<a href="' + event.playHub + '" target="_blank" rel="noreferrer">Check event details on Play Hub ↗</a>' +
+      '<a class="directions-link" href="' + escapeText(event.directions) + '" target="_blank" rel="noreferrer">Directions ↗</a>',
       { maxWidth: 250 } // narrow enough to fit a phone-width map
     );
     marker.on('click', () => selectEvent(event.id));
@@ -1609,11 +1655,15 @@ async function shareResults() {
 
 shareButton.addEventListener('click', shareResults);
 
-// Play Hub event links, on cards and in map popups. Middle and right clicks are
+// Play Hub event, directions and calendar links, on cards and in map popups. Middle and right clicks are
 // left out, as there's no telling whether the link was opened. Listens in the
 // capture phase, as card links stop their clicks from bubbling.
 document.addEventListener('click', (clickEvent) => {
-  if (clickEvent.target.closest?.('a[href^="' + PLAY_HUB + '/events/"]')) countAction('play-hub-event', 'Opened an event on Play Hub');
+  const link = clickEvent.target.closest?.('a');
+  if (!link) return;
+  if (link.matches('a[href^="' + PLAY_HUB + '/events/"]')) countAction('play-hub-event', 'Opened an event on Play Hub');
+  else if (link.classList.contains('directions-link')) countAction('directions', 'Opened directions');
+  else if (link.classList.contains('calendar-link')) countAction('calendar', 'Added an event to a calendar');
 }, true);
 
 // ---------------------------------------------------------------------------

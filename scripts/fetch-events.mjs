@@ -4,11 +4,15 @@
 //
 // Usage: node scripts/fetch-events.mjs [output path]   (default: events.json)
 //
+// It also writes a calendar file for each event, cal/<event id>.ics, in the same
+// folder as the snapshot, for the cards' Calendar button.
+//
 // Play Hub only allows browsers on its own site to call its API, so the public
 // site can't fetch it directly. This runs on a schedule in GitHub Actions instead:
-// about 27 requests every 30 minutes, however many people visit the site.
+// about 70 requests every 30 minutes, however many people visit the site.
 
-import { writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 const API_BASE = 'https://api.cloudflare.ravensburgerplay.com/hydraproxy/api/v2';
 // Play Hub marks Set Championships by the template each event is made from (an
@@ -134,6 +138,74 @@ async function fetchTemplate(templateId, name) {
   return raw;
 }
 
+// ---------------------------------------------------------------------------
+// Calendar files
+// ---------------------------------------------------------------------------
+// One .ics file per event. Served as plain files, they open straight into the
+// Calendar app on iPhones, which a file made in the browser doesn't reliably do.
+
+const PLAY_HUB_EVENTS = 'https://tcg.ravensburgerplay.com/events/';
+// Play Hub's end times are estimates (always 10 hours after the start), so calendar
+// entries use a typical Set Championship length instead, and say it's approximate.
+const CALENDAR_HOURS = 6;
+
+const icsDate = (date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsText = (text) => String(text).replace(/[\\;,]/g, (c) => '\\' + c).replace(/\r?\n/g, '\\n');
+
+// Lines longer than 75 bytes are folded onto continuation lines, as the format requires.
+function foldLine(line) {
+  const parts = [];
+  let current = '';
+  for (const char of line) {
+    const limit = parts.length ? 74 : 75; // continuation lines start with a space
+    if (Buffer.byteLength(current + char) > limit) {
+      parts.push(current);
+      current = '';
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts.join('\r\n ');
+}
+
+function calendarFile(raw, event) {
+  const start = new Date(raw.start_datetime);
+  const end = new Date(start.getTime() + CALENDAR_HOURS * 3600 * 1000);
+  const address = String(raw.event_address_override || raw.full_address || '').split(/\s*\n\s*/).filter(Boolean).join(', ');
+  const url = PLAY_HUB_EVENTS + event.id;
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Set Champ Finder//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    'UID:playhub-' + event.id + '@set-champ-finder',
+    'DTSTAMP:' + icsDate(new Date()),
+    'DTSTART:' + icsDate(start),
+    'DTEND:' + icsDate(end),
+    'SUMMARY:' + icsText(event.title),
+    'LOCATION:' + icsText([event.venue, address || event.city].join(', ')),
+    'GEO:' + event.lat + ';' + event.lon,
+    'DESCRIPTION:' + icsText(
+      (event.type === 'lq' ? 'Local Qualifier Set Championship' : 'Set Championship') + ' at ' + event.venue + '.\n' +
+      'The end time is approximate. Check the details and register on Play Hub: ' + url
+    ),
+    'URL:' + url,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return lines.map(foldLine).join('\r\n') + '\r\n';
+}
+
+async function writeCalendarFiles(folder, raw, events) {
+  const rawById = new Map(raw.map((item) => [item.id, item]));
+  await rm(folder, { recursive: true, force: true }); // drop files for events that are gone
+  await mkdir(folder, { recursive: true });
+  await Promise.all(events.map((event) => writeFile(join(folder, event.id + '.ics'), calendarFile(rawById.get(event.id), event))));
+  console.log(`Wrote ${events.length} calendar files to ${folder}`);
+}
+
 async function main() {
   const raw = [];
   for (const id of await getChampionshipTemplateIds()) raw.push(...(await fetchTemplate(id, templateName(id))));
@@ -149,6 +221,7 @@ async function main() {
   const snapshot = { generatedAt: new Date().toISOString(), source: 'Ravensburger Play Hub', count: events.length, events };
   await writeFile(output, JSON.stringify(snapshot));
   console.log(`Wrote ${events.length} events to ${output}`);
+  await writeCalendarFiles(join(dirname(output), 'cal'), raw, events);
 }
 
 main().catch((error) => {

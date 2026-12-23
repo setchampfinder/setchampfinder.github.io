@@ -23,7 +23,7 @@ Address geocoding and map tiles require an internet connection.
 - `index.html`: page structure
 - `app.js`: loading the snapshot, filtering, list, map, and controls
 - `styles.css`: all styles, including responsive and Leaflet map overrides
-- `scripts/fetch-events.mjs`: fetches every upcoming Set Championship from Play Hub into `events.json`
+- `scripts/fetch-events.mjs`: fetches every upcoming Set Championship from Play Hub into `events.json`, and writes a calendar file for each event into `cal/` (see [Event cards](#event-cards))
 - `scripts/fetch-last-set.mjs`: fetches the stores that ran a Set Championship last set into `last-set.json`, which is committed. Run it once per set (see [Returning stores](#returning-stores))
 - `.github/workflows/deploy.yml`: refreshes the snapshot and publishes to GitHub Pages
 - `art/intro-many-stops.svg` and `art/intro-many-stops-dark.svg`: the intro illustration in light and dark mode; unused alternatives are in `art/alternates/`
@@ -64,6 +64,14 @@ The timer sends:
 The token is a fine-grained personal access token limited to this repository, with only the **Actions: Read and write** permission. It can start and re-run workflows, but can't read or change code. When it expires, the timer's requests fail with `401`, listings stop refreshing (pushes still refresh them) and the orange note appears; make a new token and paste it into the timer's `Authorization` header.
 
 GitHub turns off scheduled workflows in public repositories after 60 days with no commits. To prevent that, a keepalive job in the same workflow re-enables it every Monday, which restarts the 60-day clock. If listings stop updating anyway, re-enable the workflow from the Actions tab. Failed runs are emailed to the account that last changed the schedule, if GitHub Actions notifications are turned on in your GitHub notification settings.
+
+## Event cards
+
+Each card has a **Play Hub ↗** tag in its top-right corner and an action bar along the bottom with **Directions**, **Calendar** and **Save**. Tapping elsewhere on a card selects it and highlights its pin on the map.
+
+- **Directions** opens Apple Maps on iPhones and iPads and Google Maps everywhere else, with directions to the venue's coordinates. Map popups have a Directions link too.
+- **Calendar** adds the event to the visitor's calendar. On Android it opens a Google Calendar entry, since Android doesn't reliably open calendar files. Everywhere else it links to `cal/<event id>.ics`, which the fetch script writes for every event on each refresh. A real file served as `text/calendar` opens straight into the Calendar app on iPhones, which a file made in the browser doesn't reliably do. Entries run 6 hours (`CALENDAR_HOURS` in `app.js` and the fetch script) and say the end time is approximate, because Play Hub's end times are estimates, always 10 hours after the start. They include the venue's full address and the Play Hub link.
+- **Save** keeps the event on this device; the heart button above the list shows only saved events.
 
 ## Filters
 
@@ -127,5 +135,7 @@ Actions are counted at most once per page view, so each shows how many visits di
 | `share` | Share is used |
 | `switch-km` / `switch-mi` | The distance unit is switched |
 | `play-hub-event` | An event's Play Hub link is clicked, on a card or map popup |
+| `directions` | Directions is used, on a card or map popup |
+| `calendar` | Calendar is used |
 
 Ad blockers often block GoatCounter, so the numbers undercount real visits.

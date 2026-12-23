@@ -1159,7 +1159,11 @@ main {
   display: grid;
   grid-template-columns: 56px 1fr;
   gap: 15px;
-  padding: 16px 18px 15px;
+  /* The padding is kept in variables so the action bar can reach the card's edges. */
+  --pad-x: 18px;
+  --pad-left: var(--pad-x);
+  --pad-bottom: 15px;
+  padding: 16px var(--pad-x) var(--pad-bottom) var(--pad-left);
   min-height: 142px;
   transition: border-color 0.18s, transform 0.18s, box-shadow 0.18s;
   cursor: pointer;
@@ -1287,7 +1291,6 @@ main {
   align-items: flex-end;
   justify-content: space-between;
   gap: 8px;
-  padding-right: 40px; /* room for the save button in the corner */
 }
 
 .event-detail {
@@ -1340,32 +1343,67 @@ main {
   white-space: nowrap;
 }
 
-.card-actions {
-  position: absolute;
-  right: 4px;
-  bottom: 2px;
+/* Action bar along the bottom of each card: Directions, Calendar and Save. */
+.card-bar {
+  grid-column: 1 / -1;
   display: flex;
-  gap: 8px;
-  align-items: center;
+  border-top: 1px solid var(--line);
+  margin: 0 calc(-1 * var(--pad-x)) calc(-1 * var(--pad-bottom)) calc(-1 * var(--pad-left));
 }
 
-.save-button {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-  width: 44px; /* a full-size tap target */
-  height: 44px;
-  padding: 0;
+.card-bar-button {
+  flex: 1 1 0; /* three equal widths, whatever the labels */
+  min-width: 0;
+  height: 46px; /* a full-size tap target */
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--green-dark);
+  font: 700 14px var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.save-button.saved {
+.card-bar-button + .card-bar-button {
+  border-left: 1px solid var(--line);
+}
+
+.card-bar-button svg {
+  flex: none;
+}
+
+.card-bar-button:hover,
+.card-bar-button:focus-visible {
+  background: var(--pale);
+}
+
+.save-button .heart {
+  font-size: 19px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.save-button.saved,
+.save-button.saved .heart {
   color: var(--orange);
+}
+
+/* Small phones: tighter labels so all three fit, then no icons on the narrowest. */
+@media (max-width: 374px) {
+  .card-bar-button {
+    gap: 5px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 340px) {
+  .card-bar-button svg {
+    display: none;
+  }
 }
 
 /* ==========================================================================
@@ -1663,7 +1701,9 @@ footer {
   .event-card {
     grid-template-columns: 48px 1fr;
     gap: 11px;
-    padding: 13px;
+    --pad-x: 13px;
+    --pad-bottom: 13px;
+    padding: 13px var(--pad-x) var(--pad-bottom) var(--pad-left);
   }
 
   .date-tile {
@@ -1948,10 +1988,6 @@ footer {
     right: 6px;
   }
 
-  .card-actions {
-    right: 0;
-    bottom: 0;
-  }
 
   /* The map key only matters in map view; on phones it crowds the results line. */
   .legend {
@@ -2300,7 +2336,7 @@ footer {
 /* Local Qualifier (LQ) Set Championships: purple label, date tile, card edge and pins. */
 .event-card.lq {
   border-left: 4px solid var(--lq);
-  padding-left: 15px; /* the thicker edge takes 3px: content stays put */
+  --pad-left: 15px; /* the thicker edge takes 3px: content stays put */
 }
 
 .event-card.lq .date-tile {
@@ -2348,7 +2384,7 @@ footer {
 
 @media (max-width: 850px) {
   .event-card.lq {
-    padding-left: 10px;
+    --pad-left: 10px;
   }
 }
 
