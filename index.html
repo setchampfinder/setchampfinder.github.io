@@ -5,6 +5,35 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#f6f5f0" />
     <script>
+      // The site moved from pfral.github.io/set-champ-finder on Dec 23, 2026. The page
+      // left at the old address forwards visitors here with what their device had
+      // saved there (#carry=...), since browsers keep saved data per address. This
+      // copies it in, without overwriting anything already saved here, then tidies
+      // the address. It runs first so the theme below sees it.
+      (function () {
+        var match = location.hash.match(/^#carry=(.+)$/);
+        if (!match) return;
+        try {
+          var carried = JSON.parse(decodeURIComponent(match[1]));
+          var keep = function (key, valid) {
+            var value = carried[key];
+            if (typeof value === 'string' && valid(value) && localStorage.getItem(key) === null) localStorage.setItem(key, value);
+          };
+          keep('setchamp-theme', function (v) { return v === 'light' || v === 'dark'; });
+          keep('setchamp-unit', function (v) { return v === 'mi' || v === 'km'; });
+          keep('setchamp-last-search', function (v) { return v.length < 1000; });
+          // Saved events are merged with any already saved here.
+          var ids = JSON.parse(carried['setchamp-saved'] || '[]');
+          if (Array.isArray(ids)) {
+            var here = JSON.parse(localStorage.getItem('setchamp-saved') || '[]');
+            var merged = here.concat(ids.filter(function (id) { return typeof id === 'number' && here.indexOf(id) < 0; }));
+            if (merged.length) localStorage.setItem('setchamp-saved', JSON.stringify(merged));
+          }
+        } catch (e) {}
+        history.replaceState(null, '', location.pathname + location.search);
+      })();
+    </script>
+    <script>
       // Picks light or dark before the page draws, so it doesn't flash: the
       // visitor's choice from the header toggle if they made one, otherwise
       // the device's setting. app.js handles the toggle.

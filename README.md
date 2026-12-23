@@ -2,7 +2,9 @@
 
 A responsive event finder for Disney Lorcana Set Championships, including Local Qualifier (LQ) Set Championships. The page includes address search, a Filters panel (travel radius of 10–500 miles or 15–800 km, weekends, days to skip, and event type), distance/date sorting, saved events, list and map views, and an interactive Leaflet map using OpenStreetMap tiles.
 
-Live site: https://pfral.github.io/set-champ-finder/
+Live site: https://setchampfinder.github.io/ (repository [setchampfinder/setchampfinder.github.io](https://github.com/setchampfinder/setchampfinder.github.io))
+
+Until Dec 23, 2026 the site was at https://pfral.github.io/set-champ-finder/. That address now holds only a page that forwards visitors here (repository [pfral/set-champ-finder](https://github.com/pfral/set-champ-finder)). It keeps the search in the link, and passes along what the visitor's device saved at the old address (saved events, last search, mi/km and light/dark) after `#carry=`, since browsers keep saved data per address. A script at the top of `index.html` copies that in without overwriting anything already saved, then removes it from the address. It can be removed once old links have stopped being used.
 
 ## Run locally
 
