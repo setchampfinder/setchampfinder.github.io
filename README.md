@@ -59,11 +59,11 @@ GitHub's own schedule (the `cron` lines in `.github/workflows/deploy.yml`) is be
 
 The timer sends:
 
-- `POST https://api.github.com/repos/pfral/set-champ-finder/actions/workflows/deploy.yml/dispatches`
+- `POST https://api.github.com/repos/setchampfinder/setchampfinder.github.io/actions/workflows/deploy.yml/dispatches`
 - Headers: `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`
 - Body: `{"ref":"main"}`. GitHub answers `204 No Content` when it works.
 
-The token is a fine-grained personal access token limited to this repository, with only the **Actions: Read and write** permission. It can start and re-run workflows, but can't read or change code. When it expires, the timer's requests fail with `401`, listings stop refreshing (pushes still refresh them) and the orange note appears; make a new token and paste it into the timer's `Authorization` header.
+The token is a fine-grained personal access token whose resource owner is the setchampfinder organization, limited to this repository, with only the **Actions: Read and write** permission. It can start and re-run workflows, but can't read or change code. When it expires, the timer's requests fail with `401`, listings stop refreshing (pushes still refresh them) and the orange note appears; make a new token and paste it into the timer's `Authorization` header.
 
 GitHub turns off scheduled workflows in public repositories after 60 days with no commits. To prevent that, a keepalive job in the same workflow re-enables it every Monday, which restarts the 60-day clock. If listings stop updating anyway, re-enable the workflow from the Actions tab. Failed runs are emailed to the account that last changed the schedule, if GitHub Actions notifications are turned on in your GitHub notification settings.
 
