@@ -28,6 +28,10 @@ const PIN_ICON =
 const CALENDAR_ADD_ICON =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
   '<rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 3v4M15 3v4M12 13v5M9.5 15.5h5"/></svg>';
+// Lock on the spots badge of events whose registration is closed.
+const LOCK_ICON =
+  '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<rect x="5" y="11" width="14" height="10" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 // Events stay listed this long after they start, in case they're still running.
 const STARTED_GRACE_MS = 6 * 60 * 60 * 1000;
 const LIST_PAGE_SIZE = 10; // events per page in the list view
@@ -211,9 +215,11 @@ function weekendLabel(key) {
 
 // Same "12 / 40 spots" wording as before, coloured by how full it is:
 // orange when a quarter or fewer of the spots are left (or 3 or fewer), red when full.
-function spotsBadge(registered, capacity) {
+// Grey with a lock when the store has closed registration on Play Hub with spots left.
+function spotsBadge(registered, capacity, closed) {
+  const left = capacity ? Math.max(0, capacity - registered) : null;
+  if (closed && left !== 0) return { text: 'Closed · ' + registered + ' registered', level: 'closed' };
   if (!capacity) return { text: registered + ' registered', level: '' };
-  const left = Math.max(0, capacity - registered);
   const level = left === 0 ? 'full' : left <= Math.max(3, capacity / 4) ? 'low' : '';
   return { text: registered + ' / ' + capacity + ' spots', level };
 }
@@ -228,7 +234,7 @@ function prepareEvent(event) {
     day: local.day,
     weekend: local.weekend,
     fee: formatFee(event.costCents, event.currency),
-    spots: spotsBadge(registered, event.capacity),
+    spots: spotsBadge(registered, event.capacity, event.closed),
     playHub: PLAY_HUB + '/events/' + event.id,
     directions: directionsUrl(event),
     calendar: calendarUrl(event),
@@ -780,7 +786,7 @@ function createEventCard(event) {
         // Each part keeps its spaces non-breaking, so lines wrap only between parts.
         '<span class="event-detail">' +
           [date.time, event.fee].map((part) => escapeText(part).replace(/ /g, '&nbsp;')).join(' · ') +
-          ' <span class="spots-badge ' + event.spots.level + '">' + escapeText(event.spots.text).replace(/ /g, '&nbsp;') + '</span>' +
+          ' <span class="spots-badge ' + event.spots.level + '"' + (event.spots.level === 'closed' ? ' title="Registration is closed on Play Hub">' + LOCK_ICON : '>') + escapeText(event.spots.text).replace(/ /g, '&nbsp;') + '</span>' +
         '</span>' +
         '<span class="event-distance">' + shownDistance(event.distance) + ' ' + unitShort() + '</span>' +
       '</div>' +

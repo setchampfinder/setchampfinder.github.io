@@ -94,6 +94,8 @@ function normalizeEvent(raw) {
     currency: raw.currency || 'USD',
     registered: raw.registered_user_count ?? raw.starting_player_count ?? 0,
     capacity: raw.capacity || null,
+    // Stores can close registration before the event is full. Open events leave it out.
+    ...(raw.settings?.event_lifecycle_status === 'REGISTRATION_CLOSED' ? { closed: true } : {}),
     lat: Math.round(lat * 1e5) / 1e5,
     lon: Math.round(lon * 1e5) / 1e5,
     ...(raw.event_configuration_template === LQ_TEMPLATE_ID ? { type: 'lq' } : {}), // regular events leave it out

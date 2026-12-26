@@ -1301,7 +1301,8 @@ main {
   text-overflow: ellipsis;
 }
 
-/* Spots taken out of the cap: green, orange when nearly full, red when full. */
+/* Spots taken out of the cap: green, orange when nearly full, red when full,
+   grey when the store has closed registration. */
 .spots-badge {
   display: inline-block;
   margin-top: 2px;
@@ -1335,6 +1336,17 @@ main {
 :root[data-theme='dark'] .spots-badge.full {
   background: #c0392f;
   color: #fff;
+}
+
+.spots-badge.closed,
+:root[data-theme='dark'] .spots-badge.closed {
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--text-2);
+}
+
+.spots-badge.closed svg {
+  margin-right: 4px;
+  vertical-align: -1px;
 }
 
 .event-distance {
@@ -1398,11 +1410,25 @@ main {
     gap: 5px;
     font-size: 13px;
   }
+
+  /* The longest badge: without the lock it fits beside the distance. */
+  .spots-badge.closed {
+    font-size: 12px;
+    padding: 1px 6px;
+  }
+
+  .spots-badge.closed svg {
+    display: none;
+  }
 }
 
 @media (max-width: 340px) {
   .card-bar-button svg {
     display: none;
+  }
+
+  .spots-badge.closed {
+    font-size: 11px;
   }
 }
 

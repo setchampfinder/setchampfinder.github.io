@@ -4,7 +4,7 @@ Planned improvements to Set Champ Finder, most important first within each secti
 
 ## Up next
 
-- [ ] **"Spots open only" filter.** A filter to hide full events. (The coloured spots badges on each card shipped Dec 12.)
+- [ ] **"Spots open only" filter.** A filter to hide full events and events with registration closed. (The coloured spots badges on each card shipped Dec 12.)
 
 ## Before promoting the site
 
@@ -23,6 +23,7 @@ Planned improvements to Set Champ Finder, most important first within each secti
 
 ## Done
 
+- [x] **Closed registration shown on cards** — Dec 26, 2026. A player reported an LQ in Ocala, FL showing "12 / 32 spots" when the store had closed registration on Play Hub. On Dec 23, 245 of 3,065 upcoming events looked open here but weren't. Their badge is now grey with a lock: "Closed · 12 registered". Full events stay red.
 - [x] **Directions and Add to calendar** — Dec 23, 2026. An action bar along the bottom of each card with Directions, Calendar and Save (the heart moved into the bar and reads "Saved" when on), chosen from three phone mockups. Directions opens Apple Maps on iPhones and iPads and Google Maps elsewhere, and map popups have a Directions link. Calendar opens a Google Calendar entry on Android and the event's .ics file elsewhere; the fetch script writes one per event into `cal/`. Entries run 6 hours, since Play Hub's end times are estimates.
 - [x] **LQs outside the US** — Dec 21, 2026. Canadian LQs started appearing on Play Hub around Dec 15, using the same template as US ones, so the site already showed them (including Winnipeg and Dauphin). Of 381 LQs: US 266, Belgium 36, Canada 26, Netherlands 24, Germany 22, Switzerland 6, Austria 1. The note above the results and the About LQ Set Champs section no longer say LQs are marked only in the US. Event names aren't reliable: about 40 French events say "Qualifier" but use the regular template, as does one in Halifax.
 - [x] **No more missing events** — Dec 17, 2026. Play Hub's result pages aren't in a stable order, so paging through them skipped some events and returned others twice. The site was missing 36–44 public Set Champs out of about 2,900, and `last-set.json` was missing 100 of last set's 3,727 stores. Both fetch scripts now split the date range until each piece fits on one page (see README, Event data).
