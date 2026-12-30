@@ -919,6 +919,7 @@ function updateMap() {
       html: '<span><b>' + (index + 1) + '</b></span>',
       iconSize: [30, 38],
       iconAnchor: [15, 30],
+      popupAnchor: [-1, -36], // just above the pin, so the popup never covers it
     });
     const marker = L.marker([event.lat, event.lon], { icon: icon }).addTo(eventLayer);
     const date = formatDate(event.date, event.timezone);
@@ -929,7 +930,7 @@ function updateMap() {
       date.full + ' · ' + date.time + ' · ' + shownDistance(event.distance) + ' ' + unitShort() + ' away' +
       '<a href="' + event.playHub + '" target="_blank" rel="noreferrer">Check event details on Play Hub ↗</a>' +
       '<a class="directions-link" href="' + escapeText(event.directions) + '" target="_blank" rel="noreferrer">Directions ↗</a>',
-      { maxWidth: 250 } // narrow enough to fit a phone-width map
+      { maxWidth: window.innerWidth < 360 ? 200 : 250 } // narrow enough to fit a phone-width map
     );
     marker.on('click', () => selectEvent(event.id));
     eventMarkers.set(event.id, marker);
@@ -968,6 +969,23 @@ function centerOnOrigin(animate = true) {
   }
 }
 
+// Height of the map's top corner controls, including their margin.
+const MAP_CONTROLS_HEIGHT = 128;
+
+// Centers the map on a marker. On a phone-width map its popup would end up under
+// the zoom buttons, so the marker goes lower and the popup opens below them.
+function panToMarker(marker) {
+  const size = map.getSize();
+  let down = 0;
+  if (size.x < 420) {
+    const popupHeight = marker.getPopup().getElement()?.offsetHeight || 0;
+    const y = Math.min(MAP_CONTROLS_HEIGHT + popupHeight + 40, size.y - 20);
+    down = Math.max(0, y - size.y / 2);
+  }
+  const point = map.project(marker.getLatLng()).subtract([0, down]);
+  map.panTo(map.unproject(point), { animate: true });
+}
+
 // Highlights an event in the list and on the map, switching list pages if needed.
 function selectEvent(id) {
   state.selected = id;
@@ -992,8 +1010,9 @@ function selectEvent(id) {
 
   const marker = eventMarkers.get(id);
   if (marker) {
-    map.panTo(marker.getLatLng(), { animate: true });
+    // Open first: opening a popup stops any map movement already under way.
     marker.openPopup();
+    panToMarker(marker);
   }
 }
 
