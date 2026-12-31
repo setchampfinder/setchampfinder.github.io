@@ -4,7 +4,7 @@ Planned improvements to Set Champ Finder, most important first within each secti
 
 ## Up next
 
-- [ ] **"Spots open only" filter.** A filter to hide full events and events with registration closed. (The coloured spots badges on each card shipped Dec 12.)
+- [ ] **"Open spots only" filter.** A filter to hide full events and events with registration closed. On hold since Dec 30: three placements are mocked up (in Filters, a button by the radius, a switch above the results) and one still has to be picked. (The coloured spots badges on each card shipped Dec 12.)
 
 ## Before promoting the site
 
@@ -23,6 +23,7 @@ Planned improvements to Set Champ Finder, most important first within each secti
 
 ## Done
 
+- [x] **Returning stores count keeps finished events** — Dec 31, 2026. The count only looked at upcoming events, so stores would have dropped out as their Set Champs were played (35 of 53 around Northwood, NH would have read 0 of 53 by Jan 25). The refresh now also records stores whose event has already started.
 - [x] **Closed registration shown on cards** — Dec 26, 2026. A player reported an LQ in Ocala, FL showing "12 / 32 spots" when the store had closed registration on Play Hub. On Dec 23, 245 of 3,065 upcoming events looked open here but weren't. Their badge is now grey with a lock: "Closed · 12 registered". Full events stay red.
 - [x] **Directions and Add to calendar** — Dec 23, 2026. An action bar along the bottom of each card with Directions, Calendar and Save (the heart moved into the bar and reads "Saved" when on), chosen from three phone mockups. Directions opens Apple Maps on iPhones and iPads and Google Maps elsewhere, and map popups have a Directions link. Calendar opens a Google Calendar entry on Android and the event's .ics file elsewhere; the fetch script writes one per event into `cal/`. Entries run 6 hours, since Play Hub's end times are estimates.
 - [x] **LQs outside the US** — Dec 21, 2026. Canadian LQs started appearing on Play Hub around Dec 15, using the same template as US ones, so the site already showed them (including Winnipeg and Dauphin). Of 381 LQs: US 266, Belgium 36, Canada 26, Netherlands 24, Germany 22, Switzerland 6, Austria 1. The note above the results and the About LQ Set Champs section no longer say LQs are marked only in the US. Event names aren't reliable: about 40 French events say "Qualifier" but use the regular template, as does one in Halifax.

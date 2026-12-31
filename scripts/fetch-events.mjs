@@ -9,7 +9,7 @@
 //
 // Play Hub only allows browsers on its own site to call its API, so the public
 // site can't fetch it directly. This runs on a schedule in GitHub Actions instead:
-// about 70 requests every 30 minutes, however many people visit the site.
+// about 70 to 100 requests every 30 minutes, however many people visit the site.
 
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -27,6 +27,7 @@ const LQ_TEMPLATE_ID = '5cefb083-2816-423d-826a-f1657cc7024a';
 // some twice and skips others (44 of 2,915 were missing in Dec 2026). Instead the
 // date range is split in half until each piece fits on one page.
 const PAGE_SIZE = 250; // the most Play Hub returns on one page
+const RANGE_START = '2023-01-01T00:00:00Z'; // earlier than any set's events
 const RANGE_END = '2030-01-01T00:00:00Z'; // later than any listed event
 const MAX_REQUESTS = 400; // safety stop, per template
 const DELAY_MS = 300; // pause between requests, to go easy on the API
@@ -102,12 +103,13 @@ function normalizeEvent(raw) {
   };
 }
 
-// Every upcoming event made from one template.
-async function fetchTemplate(templateId, name) {
+// Every event made from one template that starts in a date range: upcoming ones only,
+// or, with a null status, whatever their status (finished ones included).
+async function fetchTemplate(templateId, name, rangeStart, rangeEnd, status = 'upcoming') {
   const params = (after, before) =>
     new URLSearchParams({
       game_slug: 'disney-lorcana',
-      display_statuses: 'upcoming',
+      ...(status ? { display_statuses: status } : {}),
       start_date_after: new Date(after).toISOString(),
       start_date_before: new Date(before).toISOString(),
       event_configuration_template_id: templateId,
@@ -115,7 +117,7 @@ async function fetchTemplate(templateId, name) {
     });
 
   const byId = new Map(); // the date filters include both ends, so pieces can overlap
-  const pending = [[Date.parse(startOfTodayUtc()), Date.parse(RANGE_END)]];
+  const pending = [[Date.parse(rangeStart), Date.parse(rangeEnd)]];
   let total = null;
   let requests = 0;
   while (pending.length) {
@@ -208,9 +210,25 @@ async function writeCalendarFiles(folder, raw, events) {
   console.log(`Wrote ${events.length} calendar files to ${folder}`);
 }
 
+// Stores whose Set Championship this set has already started or finished, one entry
+// each: [Play Hub store ID, latitude, longitude]. Those events leave the upcoming list,
+// but the page still counts their stores as having listed one.
+function startedStores(raw) {
+  const stores = new Map();
+  for (const event of raw.map(normalizeEvent)) {
+    if (event?.storeId) stores.set(event.storeId, [event.storeId, event.lat, event.lon]);
+  }
+  return [...stores.values()];
+}
+
 async function main() {
   const raw = [];
-  for (const id of await getChampionshipTemplateIds()) raw.push(...(await fetchTemplate(id, templateName(id))));
+  const started = [];
+  const now = new Date().toISOString();
+  for (const id of await getChampionshipTemplateIds()) {
+    raw.push(...(await fetchTemplate(id, templateName(id), startOfTodayUtc(), RANGE_END)));
+    started.push(...(await fetchTemplate(id, templateName(id) + ' (already started)', RANGE_START, now, null)));
+  }
 
   const seen = new Set();
   const events = raw
@@ -220,9 +238,15 @@ async function main() {
 
   if (events.length === 0) throw new Error('Play Hub returned no events; not writing a snapshot.');
 
-  const snapshot = { generatedAt: new Date().toISOString(), source: 'Ravensburger Play Hub', count: events.length, events };
+  const snapshot = {
+    generatedAt: new Date().toISOString(),
+    source: 'Ravensburger Play Hub',
+    count: events.length,
+    events,
+    startedStores: startedStores(started),
+  };
   await writeFile(output, JSON.stringify(snapshot));
-  console.log(`Wrote ${events.length} events to ${output}`);
+  console.log(`Wrote ${events.length} events and ${snapshot.startedStores.length} stores with a started event to ${output}`);
   await writeCalendarFiles(join(dirname(output), 'cal'), raw, events);
 }
 

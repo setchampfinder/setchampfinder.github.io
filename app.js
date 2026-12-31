@@ -93,6 +93,7 @@ const state = {
 };
 
 let events = [];
+let listedStores = new Map(); // store ID -> { lat, lon }, for every store with a Set Champ this set, finished ones included
 let lastSet = null; // { set, stores: [[storeId, lat, lon], ...] }, once loaded
 let map;
 let eventLayer;
@@ -324,12 +325,12 @@ async function loadLastSet() {
   }
 }
 
-// Of the stores in range that ran a Set Champ last set, how many have one listed
-// now, plus how many stores in range are running one that didn't last set.
+// Of the stores in range that ran a Set Champ last set, how many have listed one
+// this set (including ones already played), plus how many stores in range have
+// listed one that didn't run one last set.
 function returningStores() {
   if (!lastSet || !state.origin || state.loading || state.error) return null;
-  const listed = new Set(events.map((event) => event.storeId).filter(Boolean));
-  if (!listed.size) return null; // an older snapshot without store IDs
+  if (!listedStores.size) return null; // an older snapshot without store IDs
   let ran = 0;
   let back = 0;
   const lastIds = new Set();
@@ -337,13 +338,10 @@ function returningStores() {
     lastIds.add(id);
     if (distanceMiles(state.origin, { lat, lon }) > state.radius) continue;
     ran++;
-    if (listed.has(id)) back++;
+    if (listedStores.has(id)) back++;
   }
   if (!ran) return null;
-  const nearbyNow = new Set(
-    events.filter((event) => event.storeId && distanceMiles(state.origin, event) <= state.radius).map((event) => event.storeId),
-  );
-  const fresh = [...nearbyNow].filter((id) => !lastIds.has(id)).length;
+  const fresh = [...listedStores].filter(([id, place]) => !lastIds.has(id) && distanceMiles(state.origin, place) <= state.radius).length;
   return { ran, back, fresh, set: lastSet.set };
 }
 
@@ -376,6 +374,9 @@ async function loadEvents() {
     if (!response.ok) throw new Error('the event list returned ' + response.status);
     const snapshot = await response.json();
     const cutoff = Date.now() - STARTED_GRACE_MS;
+    // Taken before past events are dropped, so a store still counts once its event is over.
+    listedStores = new Map((snapshot.startedStores || []).map(([id, lat, lon]) => [id, { lat, lon }]));
+    (snapshot.events || []).forEach((event) => event.storeId && listedStores.set(event.storeId, event));
     events = (snapshot.events || [])
       .filter((event) => new Date(event.date).getTime() >= cutoff)
       .map(prepareEvent);
