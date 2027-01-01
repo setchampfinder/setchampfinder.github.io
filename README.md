@@ -1,6 +1,6 @@
 # Set Champ Finder
 
-A responsive event finder for Disney Lorcana Set Championships, including Local Qualifier (LQ) Set Championships. The page includes address search, a Filters panel (travel radius of 10–500 miles or 15–800 km, weekends, days to skip, and event type), distance/date sorting, saved events, list and map views, and an interactive Leaflet map using OpenStreetMap tiles.
+A responsive event finder for Disney Lorcana Set Championships, including Local Qualifier (LQ) Set Championships. The page includes address search, a Filters panel (travel radius of 10–500 miles or 15–800 km, weekends, days to skip, and event type), an Open spots only switch, distance/date sorting, saved events, list and map views, and an interactive Leaflet map using OpenStreetMap tiles.
 
 Live site: https://setchampfinder.github.io/ (repository [setchampfinder/setchampfinder.github.io](https://github.com/setchampfinder/setchampfinder.github.io))
 
@@ -87,6 +87,10 @@ The **Filters** button opens a panel with the travel radius, the weekends, and d
 - Days are the event's local date, in the venue's time zone.
 - **Event type** shows all events, regular Set Championships only, or LQs only, with counts. LQs have a purple label, card edge, date tile and map pin.
 - Play Hub marks LQ Set Champs in the US, Canada, Belgium, the Netherlands, Germany, Switzerland and Austria (as of Dec 21, 2026), all with the same template, so they show as LQs wherever they are. When the nearest event is outside the US and no LQs are in range, a purple note above the results says none are marked nearby and links to the **About LQ Set Champs** section above the footer, which explains how the program differs by country (for example the UK, where any Set Championship with more than 10 players registered can count, and France, where stores put "Qualifier" in event names but none use the LQ template). That section has a "Last checked" date: update it with the text when Ravensburger announces more.
+
+## Open spots only
+
+A switch above the results hides events that are full or whose store has closed registration (`closed` in `events.json`), from both the list and the map. The line beside it says how many events that affects in the current search. It starts off, is remembered with the last search, and is carried in links as `open=1`. Saved view ignores it and always shows every saved event, since one that has filled up may be one the player is signed up for. Counts come from the last refresh, so an event that has just filled up can still show for a while.
 
 ## Shareable links
 

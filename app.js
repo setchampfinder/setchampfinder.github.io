@@ -80,6 +80,7 @@ const state = {
   weekends: new Set(), // weekend keys (the Friday's date, YYYY-MM-DD) to show; empty means all dates
   skipDays: new Set(), // 'fri', 'sat' or 'sun' to leave out
   eventType: 'all', // 'all', 'set' (regular Set Championships only) or 'lq' (Local Qualifiers only)
+  openOnly: false, // hide full events and ones with registration closed
   filtersOpen: false,
   fromLink: false, // showing a shared link the visitor hasn't changed yet (not remembered)
   page: 1,
@@ -87,6 +88,7 @@ const state = {
   loading: true,
   error: null,
   lastUpdated: null,
+  noSpots: 0, // full or closed events matching every other filter
   nearby: [], // in radius, before the weekend filter (for the weekend counts)
   typeCounts: { set: 0, lq: 0 }, // in radius with every other filter, for the event type counts
   filtered: [],
@@ -413,20 +415,27 @@ function eventsInRadius() {
 const inWeekends = (event) => !state.weekends.size || state.weekends.has(event.weekend);
 const ofType = (event) => state.eventType === 'all' || event.type === state.eventType;
 
+const hasOpenSpots = (event) => !event.closed && !(event.capacity && event.registered >= event.capacity);
+// The Saved view always shows every saved event: one that has filled up may be one the player is in.
+const hidesNoSpots = () => state.openOnly && !state.savedOnly;
+
 function hasDateFilters() {
   return state.weekends.size > 0 || state.skipDays.size > 0;
 }
 
 // Recomputes distances, applies the radius, saved, date and type filters and sort, then renders.
 function refresh() {
-  const inRadius = eventsInRadius();
+  const everyInRadius = eventsInRadius();
+  state.noSpots = everyInRadius.filter((event) => ofType(event) && inWeekends(event) && !hasOpenSpots(event)).length;
+  const inRadius = hidesNoSpots() ? everyInRadius.filter(hasOpenSpots) : everyInRadius;
   // Each filter's counts leave out that filter's own choice, so a count matches
   // what tapping that button shows.
   state.nearby = inRadius.filter(ofType);
   // Outside the US (judged by the nearest event), a search with no LQs in range gets a
   // note: Play Hub marks LQs in only some countries, and others run them differently.
-  const nearest = inRadius.reduce((best, event) => (!best || event.distance < best.distance ? event : best), null);
-  state.outsideUs = Boolean(nearest) && !nearest.city.endsWith(', US') && !inRadius.some((event) => event.type === 'lq');
+  // Judged before full and closed events are hidden, as a full LQ is still marked.
+  const nearest = everyInRadius.reduce((best, event) => (!best || event.distance < best.distance ? event : best), null);
+  state.outsideUs = Boolean(nearest) && !nearest.city.endsWith(', US') && !everyInRadius.some((event) => event.type === 'lq');
   state.typeCounts = { set: 0, lq: 0 };
   inRadius.filter(inWeekends).forEach((event) => state.typeCounts[event.type]++);
   state.filtered = state.nearby
@@ -444,6 +453,7 @@ function refresh() {
 
 function render() {
   renderSummary();
+  renderOpenSpots();
   $('#lq-note').hidden = !state.origin || !state.outsideUs || state.loading;
   renderReturning();
   renderRadius();
@@ -470,6 +480,10 @@ function render() {
     heading = 'No saved events in this radius';
     message = 'Tap ♡ on an event to save it. Saved events outside your travel radius are not shown.';
     action = 'Show all events ';
+  } else if (hidesNoSpots() && state.noSpots) {
+    heading = 'No open spots in this search';
+    message = (state.noSpots === 1 ? '1 event matches, but it is' : state.noSpots + ' events match, but they are') + ' full or closed for registration.';
+    action = 'Show full and closed events ';
   } else if (state.eventType !== 'all' && !hasDateFilters()) {
     heading = 'No ' + (state.eventType === 'lq' ? 'LQ Set Champs' : 'regular Set Champs') + ' in this radius';
     message = state.eventType === 'lq'
@@ -484,7 +498,7 @@ function render() {
   empty.querySelector('h3').textContent = heading;
   empty.querySelector('p').textContent = message;
   const emptyAction = $('#expand-radius');
-  emptyAction.hidden = !state.error && !state.savedOnly && !hasDateFilters() && state.eventType === 'all' && shownRadius() >= UNIT_LIMITS[state.unit].max;
+  emptyAction.hidden = !state.error && !state.savedOnly && !(hidesNoSpots() && state.noSpots) && !hasDateFilters() && state.eventType === 'all' && shownRadius() >= UNIT_LIMITS[state.unit].max;
   emptyAction.firstChild.textContent = action;
 
   renderList();
@@ -511,6 +525,13 @@ function renderSummary() {
 }
 
 // The count is saved events within the current radius, since those are the ones the toggle can show.
+// The "Open spots only" switch and how many events it hides (or would hide).
+function renderOpenSpots() {
+  $('#open-spots').hidden = !state.origin || state.loading || Boolean(state.error) || state.savedOnly;
+  $('#open-spots-switch').setAttribute('aria-checked', String(state.openOnly));
+  $('#open-spots-count').textContent = (state.noSpots || 'None') + ' full or closed' + (state.openOnly && state.noSpots ? ', hidden' : '');
+}
+
 function renderSavedToggle() {
   const toggle = $('#saved-toggle');
   const inRadius = !state.origin ? 0 : events.filter(
@@ -1385,6 +1406,11 @@ function setSavedOnly(savedOnly) {
 
 $('#saved-toggle').addEventListener('click', () => setSavedOnly(!state.savedOnly));
 
+$('#open-spots-switch').addEventListener('click', () => {
+  state.openOnly = !state.openOnly;
+  applyFilters();
+});
+
 // --- Filter panel ---
 // On computers it opens under the search box; on phones (see styles.css) it
 // slides up from the bottom of the screen over the results.
@@ -1424,6 +1450,7 @@ $('#reset-filters').addEventListener('click', () => {
   state.weekends.clear();
   state.skipDays.clear();
   state.eventType = 'all';
+  state.openOnly = false;
   state.radius = DEFAULT_SEARCH.radius;
   applyFilters();
 });
@@ -1452,7 +1479,7 @@ $('#zoom-in').addEventListener('click', () => map?.zoomIn());
 $('#zoom-out').addEventListener('click', () => map?.zoomOut());
 $('#recenter').addEventListener('click', () => centerOnOrigin());
 
-// Retries after a load error, leaves saved-only view, shows all event types, clears the date filters,
+// Retries after a load error, leaves saved-only view, shows full and closed events, shows all event types, clears the date filters,
 // or widens the search to the maximum radius.
 $('#expand-radius').addEventListener('click', () => {
   if (state.error) {
@@ -1461,6 +1488,11 @@ $('#expand-radius').addEventListener('click', () => {
   }
   if (state.savedOnly) {
     setSavedOnly(false);
+    return;
+  }
+  if (hidesNoSpots() && state.noSpots) {
+    state.openOnly = false;
+    applyFilters();
     return;
   }
   if (state.eventType !== 'all' && !hasDateFilters()) {
@@ -1488,7 +1520,7 @@ $('#expand-radius').addEventListener('click', () => {
 
 const DEFAULT_SEARCH = { radius: state.radius, sort: state.sort };
 const LAST_SEARCH_KEY = 'setchamp-last-search';
-const SEARCH_PARAMS = ['loc', 'lat', 'lon', 'r', 'unit', 'sort', 'wk', 'skip', 'type'];
+const SEARCH_PARAMS = ['loc', 'lat', 'lon', 'r', 'unit', 'sort', 'wk', 'skip', 'type', 'open'];
 const EVENT_TYPES = ['set', 'lq']; // 'all' is left out of links
 const SORTS = ['date', 'distance'];
 const DEVICE_LABEL = 'Your location'; // label "Near me" uses when the town can't be named
@@ -1538,6 +1570,7 @@ function readSearch(params) {
     .slice(0, MAX_SKIPPED_DAYS)
     .forEach((day) => state.skipDays.add(day));
   if (EVENT_TYPES.includes(params.get('type'))) state.eventType = params.get('type');
+  state.openOnly = params.get('open') === '1';
 }
 
 // Starts from the page address if it holds a search, otherwise from the
@@ -1585,6 +1618,7 @@ function searchParams(forDevice = false) {
   if (state.weekends.size) params.set('wk', [...state.weekends].sort().join(','));
   if (state.skipDays.size) params.set('skip', EVENT_DAYS.filter((day) => state.skipDays.has(day)).join(','));
   if (state.eventType !== 'all') params.set('type', state.eventType);
+  if (state.openOnly) params.set('open', '1');
   return params;
 }
 
@@ -1602,6 +1636,7 @@ function isDefaultSearch() {
     state.radius === DEFAULT_SEARCH.radius &&
     state.sort === DEFAULT_SEARCH.sort &&
     state.eventType === 'all' &&
+    !state.openOnly &&
     !hasDateFilters()
   );
 }
