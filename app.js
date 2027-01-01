@@ -95,7 +95,7 @@ const state = {
 };
 
 let events = [];
-let listedStores = new Map(); // store ID -> { lat, lon }, for every store with a Set Champ this set, finished ones included
+let listedStores = new Set(); // IDs of every store with a Set Champ this set, finished ones included
 let lastSet = null; // { set, stores: [[storeId, lat, lon], ...] }, once loaded
 let map;
 let eventLayer;
@@ -328,23 +328,19 @@ async function loadLastSet() {
 }
 
 // Of the stores in range that ran a Set Champ last set, how many have listed one
-// this set (including ones already played), plus how many stores in range have
-// listed one that didn't run one last set.
+// this set (including ones already played).
 function returningStores() {
   if (!lastSet || !state.origin || state.loading || state.error) return null;
   if (!listedStores.size) return null; // an older snapshot without store IDs
   let ran = 0;
   let back = 0;
-  const lastIds = new Set();
   for (const [id, lat, lon] of lastSet.stores) {
-    lastIds.add(id);
     if (distanceMiles(state.origin, { lat, lon }) > state.radius) continue;
     ran++;
     if (listedStores.has(id)) back++;
   }
   if (!ran) return null;
-  const fresh = [...listedStores].filter(([id, place]) => !lastIds.has(id) && distanceMiles(state.origin, place) <= state.radius).length;
-  return { ran, back, fresh, set: lastSet.set };
+  return { ran, back, set: lastSet.set };
 }
 
 const CALENDAR_CHECK_ICON =
@@ -355,14 +351,17 @@ function renderReturning() {
   const counts = returningStores();
   box.hidden = !counts;
   if (!counts) return;
-  const { ran, back, fresh, set } = counts;
-  const freshText = fresh
-    ? ' Plus ' + fresh + ' store' + (fresh === 1 ? '' : 's') + ' that didn’t run one last set.'
-    : '';
-  box.innerHTML =
-    '<span class="returning-icon" aria-hidden="true">' + CALENDAR_CHECK_ICON + '</span><span><strong>' +
-    back + ' of ' + ran + ' store' + (ran === 1 ? '' : 's') + '</strong> in range that ran a Set Champ last set (' +
-    escapeText(set) + ') ' + (ran === 1 ? 'has' : 'have') + ' listed one so far.' + freshText + '</span>';
+  const { ran, back, set } = counts;
+  const moreLikely = availableWeekends().length > 1; // by the last weekend, stores are unlikely to add one
+  const ranOne = ' in range that ran a Set Champ last set (' + escapeText(set) + ') ';
+  const text =
+    back < ran
+      ? (moreLikely ? '<strong>Don’t see one that works?</strong> ' : '') + back + ' of ' + ran + (ran === 1 ? ' store' : ' stores') + ranOne +
+        (ran === 1 ? 'has' : 'have') + (moreLikely ? ' listed one so far, so more may be on the way.' : ' listed one.')
+      : ran === 1
+        ? 'The one store' + ranOne + 'has listed one.'
+        : 'All ' + ran + ' stores' + ranOne + 'have listed one.';
+  box.innerHTML = '<span class="returning-icon" aria-hidden="true">' + CALENDAR_CHECK_ICON + '</span><span>' + text + '</span>';
 }
 
 // Loads the worldwide snapshot once; searching and radius changes then filter it locally.
@@ -377,8 +376,8 @@ async function loadEvents() {
     const snapshot = await response.json();
     const cutoff = Date.now() - STARTED_GRACE_MS;
     // Taken before past events are dropped, so a store still counts once its event is over.
-    listedStores = new Map((snapshot.startedStores || []).map(([id, lat, lon]) => [id, { lat, lon }]));
-    (snapshot.events || []).forEach((event) => event.storeId && listedStores.set(event.storeId, event));
+    listedStores = new Set((snapshot.startedStores || []).map(([id]) => id));
+    (snapshot.events || []).forEach((event) => event.storeId && listedStores.add(event.storeId));
     events = (snapshot.events || [])
       .filter((event) => new Date(event.date).getTime() >= cutoff)
       .map(prepareEvent);
@@ -727,7 +726,9 @@ function timeAgo(date) {
 
 function renderStatus() {
   const note = $('#loading-note');
-  note.classList.remove('stale');
+  const stale = Boolean(state.lastUpdated) && Date.now() - state.lastUpdated.getTime() > STALE_AFTER_MS;
+  note.classList.toggle('stale', stale && !state.loading && !state.error);
+  note.classList.toggle('plain', state.loading || (!state.error && !stale));
   if (state.loading) {
     note.textContent = 'Loading Set Championship listings from Ravensburger Play Hub…';
   } else if (state.error) {
@@ -737,9 +738,8 @@ function renderStatus() {
   } else {
     const clock = state.lastUpdated.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const age = timeAgo(state.lastUpdated) + ' (' + clock + ')';
-    if (Date.now() - state.lastUpdated.getTime() > STALE_AFTER_MS) {
+    if (stale) {
       // The refresh has stalled: say so plainly rather than promise a 30-minute refresh.
-      note.classList.add('stale');
       const lead = document.createElement('strong');
       lead.textContent = 'Listings may be out of date.';
       note.replaceChildren(
@@ -748,7 +748,7 @@ function renderStatus() {
       );
     } else {
       note.textContent =
-        'Updated ' + timeAgo(state.lastUpdated) + ' · Spots change often, so verify on Play Hub.';
+        'Updated ' + timeAgo(state.lastUpdated) + ' · Check spots on Play Hub';
     }
   }
 }
