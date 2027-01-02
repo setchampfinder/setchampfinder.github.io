@@ -349,8 +349,8 @@ const CALENDAR_CHECK_ICON =
 function renderReturning() {
   const box = $('#returning-note');
   const counts = returningStores();
-  box.hidden = !counts;
-  if (!counts) return;
+  box.hidden = !counts || state.savedOnly; // it's about finding events, not ones already saved
+  if (box.hidden) return;
   const { ran, back, set } = counts;
   const moreLikely = availableWeekends().length > 1; // by the last weekend, stores are unlikely to add one
   const ranOne = ' in range that ran a Set Champ last set (' + escapeText(set) + ') ';
@@ -401,32 +401,34 @@ function availableWeekends() {
   return [...new Set(events.map((event) => event.weekend).filter(Boolean))].sort();
 }
 
-// Events within the radius, with saved-only and skipped days applied.
-function eventsInRadius() {
+// Every event with its distance from the starting point.
+function eventsWithDistance() {
   if (!state.origin) return []; // nothing is "nearby" until there's a starting point
-  return events
-    .map((event) => ({ ...event, distance: distanceMiles(state.origin, event) }))
-    .filter((event) => event.distance <= state.radius)
-    .filter((event) => !state.savedOnly || savedEvents.has(event.id))
-    .filter((event) => !state.skipDays.has(event.day));
+  return events.map((event) => ({ ...event, distance: distanceMiles(state.origin, event) }));
 }
+
+const outsideRadius = (event) => event.distance > state.radius;
 
 const inWeekends = (event) => !state.weekends.size || state.weekends.has(event.weekend);
 const ofType = (event) => state.eventType === 'all' || event.type === state.eventType;
 
 const hasOpenSpots = (event) => !event.closed && !(event.capacity && event.registered >= event.capacity);
-// The Saved view always shows every saved event: one that has filled up may be one the player is in.
+// The Saved view always shows every upcoming saved event, whatever the radius and filters:
+// one that has filled up may be one the player is in, and one far away was saved on purpose.
 const hidesNoSpots = () => state.openOnly && !state.savedOnly;
 
 function hasDateFilters() {
   return state.weekends.size > 0 || state.skipDays.size > 0;
 }
 
-// Recomputes distances, applies the radius, saved, date and type filters and sort, then renders.
+// Recomputes distances, applies the radius, date and type filters (or the Saved view) and sort,
+// then renders. The filters' counts always describe the normal search, since picking a filter
+// leaves the Saved view.
 function refresh() {
-  const everyInRadius = eventsInRadius();
+  const everyEvent = eventsWithDistance();
+  const everyInRadius = everyEvent.filter((event) => !outsideRadius(event) && !state.skipDays.has(event.day));
   state.noSpots = everyInRadius.filter((event) => ofType(event) && inWeekends(event) && !hasOpenSpots(event)).length;
-  const inRadius = hidesNoSpots() ? everyInRadius.filter(hasOpenSpots) : everyInRadius;
+  const inRadius = state.openOnly ? everyInRadius.filter(hasOpenSpots) : everyInRadius;
   // Each filter's counts leave out that filter's own choice, so a count matches
   // what tapping that button shows.
   state.nearby = inRadius.filter(ofType);
@@ -437,8 +439,7 @@ function refresh() {
   state.outsideUs = Boolean(nearest) && !nearest.city.endsWith(', US') && !everyInRadius.some((event) => event.type === 'lq');
   state.typeCounts = { set: 0, lq: 0 };
   inRadius.filter(inWeekends).forEach((event) => state.typeCounts[event.type]++);
-  state.filtered = state.nearby
-    .filter(inWeekends)
+  state.filtered = (state.savedOnly ? everyEvent.filter((event) => savedEvents.has(event.id)) : state.nearby.filter(inWeekends))
     .sort((a, b) => (state.sort === 'date' ? new Date(a.date) - new Date(b.date) : a.distance - b.distance));
   state.page = Math.min(state.page, Math.max(1, Math.ceil(state.filtered.length / LIST_PAGE_SIZE)));
   if (!state.filtered.some((event) => event.id === state.selected)) state.selected = null;
@@ -453,7 +454,7 @@ function refresh() {
 function render() {
   renderSummary();
   renderOpenSpots();
-  $('#lq-note').hidden = !state.origin || !state.outsideUs || state.loading;
+  $('#lq-note').hidden = !state.origin || !state.outsideUs || state.loading || state.savedOnly;
   renderReturning();
   renderRadius();
   renderFilters();
@@ -476,8 +477,8 @@ function render() {
     message = 'Please try again in a moment.';
     action = 'Try again ';
   } else if (state.savedOnly) {
-    heading = 'No saved events in this radius';
-    message = 'Tap ♡ on an event to save it. Saved events outside your travel radius are not shown.';
+    heading = savedEvents.size ? 'No upcoming saved events' : 'No saved events yet';
+    message = 'Tap ♡ on an event to save it. Your saved events show here wherever you search, until they start.';
     action = 'Show all events ';
   } else if (hidesNoSpots() && state.noSpots) {
     heading = 'No open spots in this search';
@@ -511,6 +512,13 @@ function renderSummary() {
   if (state.loading) summary = 'Loading Set Championships…';
   else if (!state.origin)
     summary = '<strong>' + events.length.toLocaleString('en-US') + ' upcoming Set Championships</strong> listed. Choose a starting point to see those near you.';
+  else if (state.savedOnly && state.filtered.some(outsideRadius)) {
+    const outside = state.filtered.filter(outsideRadius).length;
+    summary = '<strong>' + count + ' ' + noun + '</strong>, ' + (outside === count ? (count === 1 ? '' : 'all ') : outside + ' ') +
+      'outside your ' + shownRadius() + (state.unit === 'km' ? '-kilometre' : '-mile') + ' search';
+  } else if (state.savedOnly)
+    summary = '<strong>' + count + ' ' + noun + '</strong>' +
+      (count ? ' within ' + shownRadius() + ' ' + unitLong() + ' of ' + escapeText(state.origin.label) : '');
   else
     summary = '<strong>' + count + ' ' + noun + '</strong> within ' +
       shownRadius() + ' ' + unitLong() + ' of ' + escapeText(state.origin.label) +
@@ -523,7 +531,6 @@ function renderSummary() {
   if (state.origin) mapLocation.lastElementChild.textContent = state.origin.label;
 }
 
-// The count is saved events within the current radius, since those are the ones the toggle can show.
 // The "Open spots only" switch and how many events it hides (or would hide).
 function renderOpenSpots() {
   $('#open-spots').hidden = !state.origin || state.loading || Boolean(state.error) || state.savedOnly;
@@ -531,16 +538,16 @@ function renderOpenSpots() {
   $('#open-spots-count').textContent = (state.noSpots || 'None') + ' full or closed' + (state.openOnly && state.noSpots ? ', hidden' : '');
 }
 
+// The count is every upcoming saved event, as the Saved view shows. Saved events need a starting
+// point to show their distance, so it stays at 0 until there is one.
 function renderSavedToggle() {
   const toggle = $('#saved-toggle');
-  const inRadius = !state.origin ? 0 : events.filter(
-    (event) => savedEvents.has(event.id) && distanceMiles(state.origin, event) <= state.radius
-  ).length;
+  const count = !state.origin ? 0 : events.filter((event) => savedEvents.has(event.id)).length;
   toggle.setAttribute('aria-pressed', String(state.savedOnly));
   toggle.classList.toggle('active', state.savedOnly);
   toggle.querySelector('.saved-heart').textContent = state.savedOnly ? '♥' : '♡';
-  $('#saved-count').textContent = inRadius;
-  toggle.setAttribute('aria-label', 'Show only saved events (' + inRadius + ' in this radius)');
+  $('#saved-count').textContent = count;
+  toggle.setAttribute('aria-label', 'Show only saved events (' + count + ')');
 }
 
 function renderRadius() {
@@ -794,6 +801,7 @@ function createEventCard(event) {
   const date = formatDate(event.date, event.timezone);
   const card = document.createElement('article');
   const lq = event.type === 'lq';
+  const far = outsideRadius(event); // only in the Saved view
   card.className = 'event-card' + (lq ? ' lq' : '') + (state.selected === event.id ? ' selected' : '');
   card.dataset.eventId = event.id;
   card.tabIndex = 0;
@@ -804,13 +812,14 @@ function createEventCard(event) {
       '<div class="event-type">' + (lq ? 'Local Qualifier Set Champ' : 'Set Championship') + '</div>' +
       '<h3>' + escapeText(event.title) + '</h3>' +
       '<p class="event-venue"><span>⌖</span>' + escapeText(event.venue) + ' · ' + escapeText(event.city) + '</p>' +
+      (far ? '<p class="event-outside">Outside your ' + shownRadius() + ' ' + unitShort() + ' search</p>' : '') +
       '<div class="card-bottom">' +
         // Each part keeps its spaces non-breaking, so lines wrap only between parts.
         '<span class="event-detail">' +
           [date.time, event.fee].map((part) => escapeText(part).replace(/ /g, '&nbsp;')).join(' · ') +
           ' <span class="spots-badge ' + event.spots.level + '"' + (event.spots.level === 'closed' ? ' title="Registration is closed on Play Hub">' + LOCK_ICON : '>') + escapeText(event.spots.text).replace(/ /g, '&nbsp;') + '</span>' +
         '</span>' +
-        '<span class="event-distance">' + shownDistance(event.distance) + ' ' + unitShort() + '</span>' +
+        '<span class="event-distance' + (far ? ' far' : '') + '">' + shownDistance(event.distance) + ' ' + unitShort() + '</span>' +
       '</div>' +
     '</div>' +
     '<a class="card-link" href="' + event.playHub + '" target="_blank" rel="noreferrer" aria-label="View ' + escapeText(event.title) + ' on Play Hub (opens in a new tab)">Play Hub <span aria-hidden="true">↗</span></a>' +
@@ -1398,10 +1407,12 @@ $('#distance-number').addEventListener('input', (event) => {
 });
 $('#distance-number').addEventListener('change', (event) => setRadius(event.target.value));
 
+// Saved events can be far apart, so the map refits on entering and leaving the view.
 function setSavedOnly(savedOnly) {
   state.savedOnly = savedOnly;
   state.page = 1;
   refresh();
+  centerOnOrigin(false);
 }
 
 $('#saved-toggle').addEventListener('click', () => setSavedOnly(!state.savedOnly));
@@ -1417,10 +1428,14 @@ $('#open-spots-switch').addEventListener('click', () => {
 
 const phoneLayout = window.matchMedia('(max-width: 620px)');
 
+// The Saved view ignores the filters, so changing one goes back to the normal list.
 function applyFilters() {
+  const wasSaved = state.savedOnly;
+  state.savedOnly = false;
   state.fromLink = false;
   state.page = 1;
   refresh();
+  if (wasSaved) centerOnOrigin(false);
 }
 
 function setFiltersOpen(open) {
@@ -1471,7 +1486,12 @@ document.querySelectorAll('.view-button').forEach((button) =>
       item.setAttribute('aria-pressed', String(item === button));
     });
     $('#results-layout').classList.toggle('map-only', state.view === 'map');
-    if (map) setTimeout(() => map.invalidateSize(), 120);
+    if (map)
+      setTimeout(() => {
+        map.invalidateSize();
+        // While hidden in list view the map couldn't fit the saved events; do it now.
+        if (state.savedOnly && state.view === 'map') centerOnOrigin(false);
+      }, 120);
   })
 );
 

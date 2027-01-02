@@ -12,7 +12,6 @@ _Nothing left._
 
 ## Later
 
-- [ ] **Keep saved events visible outside the radius.** The Saved view currently hides saved events beyond the current travel radius.
 - [ ] **Group the list by date.** Headings like "This Saturday, Dec 13" to make the list easier to scan.
 - [ ] **Group map pins when zoomed out** (marker clustering), for wide searches around big cities.
 - [ ] **Better support outside the US.** ZIP lookup is US-only: check that Canadian and UK postcodes (like "M5V 2T6", "SW1A 1AA") find the right place.
@@ -22,6 +21,7 @@ _Nothing left._
 
 ## Done
 
+- [x] **Saved events stay visible outside the radius** — Jan 2, 2027. The Saved view shows every upcoming saved event, whatever the radius and filters, in date order. Far ones say "Outside your 50 mi search", and the map zooms out to fit them. Chosen from two mockups.
 - [x] **Final intro illustration** — Jan 2, 2027. Kept the road trip drawing (`art/intro-many-stops.svg`). Alternates stay in `art/alternates/`.
 - [x] **Preview card for shared links and a tab icon** — Jan 1, 2027. Links shared in Discord, iMessage or Facebook show a title, description and picture with sample events. The browser tab and phone home screen show the diamond logo.
 - [x] **Less above the results** — Jan 1, 2027. The returning stores note moved below the event list and opens with "Don't see one that works?", and the "Updated" note is one plain line instead of a box. The first event sits about 130 pixels higher on phones. The orange out-of-date warning and the purple LQ note stay above the results.

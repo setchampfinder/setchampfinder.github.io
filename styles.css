@@ -1444,6 +1444,18 @@ main {
   white-space: nowrap;
 }
 
+/* Saved events beyond the travel radius, in the Saved view. */
+.event-distance.far {
+  color: var(--orange-text);
+}
+
+.event-outside {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--orange-text);
+}
+
 /* Action bar along the bottom of each card: Directions, Calendar and Save. */
 .card-bar {
   grid-column: 1 / -1;
