@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- Source of share-card.png, the picture shown when a link to the site is shared.
+     To change it, edit this page and take a 1200 x 630 screenshot of it. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Share card</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;700;800&display=swap" rel="stylesheet" />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      body { position: relative; width: 1200px; height: 630px; overflow: hidden; padding: 64px 60px; background: #f6f5f0; color: #17211f; font-family: 'DM Sans', Arial, sans-serif; }
+      .brand { display: flex; gap: 20px; align-items: center; font: 800 42px/1 Manrope, sans-serif; letter-spacing: -2px; }
+      .brand i { font-style: normal; font-weight: 500; }
+      .brand small { display: block; font: 700 19px 'DM Sans', sans-serif; letter-spacing: 6px; margin-top: 7px; color: #56615a; }
+      h1 { font: 800 80px/1.03 Manrope, sans-serif; letter-spacing: -4px; margin-top: 62px; }
+      .sub { font-size: 33px; line-height: 1.35; font-weight: 500; color: #3a4540; width: 450px; margin-top: 28px; }
+      .events { position: absolute; right: 50px; top: 50px; width: 590px; display: grid; gap: 19px; }
+      .event { display: flex; gap: 24px; align-items: center; height: 164px; padding: 0 22px; background: #fffefa; border: 1px solid #dedccf; border-left: 10px solid #365b4a; border-radius: 16px; }
+      .tile { flex: none; width: 112px; height: 116px; padding-top: 16px; border-radius: 12px; background: #e7eee5; color: #234438; text-align: center; }
+      .tile b { display: block; font-size: 22px; letter-spacing: 2px; }
+      .tile strong { font: 800 52px/1.1 Manrope, sans-serif; }
+      em { font: 700 20px 'DM Sans', sans-serif; letter-spacing: 1.6px; color: #365b4a; }
+      h2 { font: 700 32px Manrope, sans-serif; letter-spacing: -1px; margin: 2px 0 4px; white-space: nowrap; }
+      .event p { font-size: 26px; font-weight: 500; color: #3a4540; }
+      .lq { border-left-color: #5b4a9e; }
+      .lq .tile { background: #ece8f7; color: #3b2f72; }
+      .lq em { color: #4a3b8a; }
+    </style>
+  </head>
+  <body>
+    <div class="brand"><img src="icon.svg" width="64" height="64" alt="" /><span>set<i>champ</i><small>FINDER</small></span></div>
+    <h1>Your next<br />Set Champ</h1>
+    <p class="sub">Search Disney Lorcana Set Championships by distance, date and open spots.</p>
+    <div class="events">
+      <div class="event"><div class="tile"><b>WEEK</b><strong>1</strong></div><div><em>SET CHAMPIONSHIP</em><h2>Your local game store</h2><p>12 mi away · 14 spots open</p></div></div>
+      <div class="event lq"><div class="tile"><b>WEEK</b><strong>2</strong></div><div><em>LOCAL QUALIFIER</em><h2>The store two towns over</h2><p>38 mi away · 6 spots open</p></div></div>
+      <div class="event"><div class="tile"><b>WEEK</b><strong>3</strong></div><div><em>SET CHAMPIONSHIP</em><h2>Worth the road trip</h2><p>74 mi away · 21 spots open</p></div></div>
+    </div>
+  </body>
+</html>

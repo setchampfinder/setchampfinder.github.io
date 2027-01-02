@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<style>.g{fill:#365b4a}@media (prefers-color-scheme:dark){.g{fill:#6fa88c}}</style>
+<g transform="rotate(45 16 16)">
+<rect class="g" x="5" y="5" width="10" height="10"></rect>
+<rect x="17" y="5" width="10" height="10" fill="#9fbfa6"></rect>
+<rect x="5" y="17" width="10" height="10" fill="#e77b52"></rect>
+<rect class="g" x="17" y="17" width="10" height="10"></rect>
+</g>
+</svg>

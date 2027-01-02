@@ -29,6 +29,8 @@ Address geocoding and map tiles require an internet connection.
 - `scripts/fetch-last-set.mjs`: fetches the stores that ran a Set Championship last set into `last-set.json`, which is committed. Run it once per set (see [Returning stores](#returning-stores))
 - `.github/workflows/deploy.yml`: refreshes the snapshot and publishes to GitHub Pages
 - `art/intro-many-stops.svg` and `art/intro-many-stops-dark.svg`: the intro illustration in light and dark mode; unused alternatives are in `art/alternates/`
+- `art/share-card.png`: the picture shown when a link to the site is shared, made from `art/share-card.html` (a 1200 × 630 screenshot of it). Its sample events use week numbers, not dates, so it doesn't go out of date. Every shared link shows the same card, searches included. Apps keep their own copy, so a changed card can take a while to appear; giving the picture a new file name in `index.html` gets around that
+- `art/icon.svg`, `art/icon-32.png` and `art/icon-180.png`: the browser tab icon (lighter green on dark devices), a fallback for browsers that can't use the SVG, and the phone home screen icon
 - `ROADMAP.md`: planned improvements in priority order, and what's done. It isn't published with the site.
 
 ## Event data
