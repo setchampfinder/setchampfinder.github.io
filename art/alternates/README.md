@@ -1,6 +1,6 @@
 # Alternate intro illustrations
 
-Unused options for the intro illustration, kept in case we switch before launch. The live one is `art/intro-many-stops.svg`.
+Unused options for the intro illustration, kept for reference. The final choice, made Jan 2, 2027, is `art/intro-many-stops.svg`.
 
 | File | Idea |
 | --- | --- |

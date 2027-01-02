@@ -8,7 +8,7 @@ _Nothing picked yet._
 
 ## Before promoting the site
 
-- [ ] **Pick the final intro illustration.** The current one was chosen "for now"; alternates are in `art/alternates/`.
+_Nothing left._
 
 ## Later
 
@@ -22,6 +22,7 @@ _Nothing picked yet._
 
 ## Done
 
+- [x] **Final intro illustration** — Jan 2, 2027. Kept the road trip drawing (`art/intro-many-stops.svg`). Alternates stay in `art/alternates/`.
 - [x] **Preview card for shared links and a tab icon** — Jan 1, 2027. Links shared in Discord, iMessage or Facebook show a title, description and picture with sample events. The browser tab and phone home screen show the diamond logo.
 - [x] **Less above the results** — Jan 1, 2027. The returning stores note moved below the event list and opens with "Don't see one that works?", and the "Updated" note is one plain line instead of a box. The first event sits about 130 pixels higher on phones. The orange out-of-date warning and the purple LQ note stay above the results.
 - [x] **Open spots only** — Jan 1, 2027. A switch above the results hides full events and ones with registration closed, from the list and the map, and says how many that is. Chosen from three mockups. Off to start with, remembered on the device and carried in links (`open=1`). Saved view ignores it, so saved events never vanish when they fill up.
